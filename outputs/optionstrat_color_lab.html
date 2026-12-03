@@ -1551,8 +1551,20 @@
         ].map(([k, v]) => `${csvText(k)},${csvText(v)}`);
         return [...table, '', ...rows].join('\r\n');
       };
+      // AR11: chart range sized to the strategy instead of a fixed ±50% of spot: wide enough for
+      // the furthest strike (with margin) and a 2-sigma move to the nearest expiry, 10% to 50%.
+      const chartRangePercent = (legs, spot) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock && l.strike > 0);
+        if (!(spot > 0) || !options.length) return 0.25;
+        const strikeReach = Math.max(...options.map(l => Math.abs(l.strike / spot - 1)));
+        const nearest = Math.min(...options.map(l => l.expiry));
+        const iv = Math.max(...options.map(l => Number(l.iv) || 0)) / 100;
+        const twoSigma = 2 * iv * Math.sqrt(Math.max(nearest, 1) / 365);
+        const r = Math.max(strikeReach * 1.6, twoSigma) + 0.04;
+        return Math.min(0.5, Math.max(0.1, Math.round(r * 100) / 100));
+      };
       const buildColorChartData = (legs, spot, days, ivShift) => {
-        const raw = generatePayoffData(legs,spot,days,ivShift);
+        const raw = generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot));
         const options = legs.filter(l=>l.type!==OptionType.Stock);
         const horizon = options.length ? Math.min(...options.map(l=>l.expiry)) : 0;
         const points = [];

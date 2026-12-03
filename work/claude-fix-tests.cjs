@@ -538,6 +538,14 @@ test('AR10 chart time/IV pills use compact spacing below the sm breakpoint (fit 
   assert.equal((html.match(/flex items-center gap-2 sm:gap-4 max-w-full bg-gray-900 px-3 py-1\.5 rounded-full/g)||[]).length,2);
   assert.equal((html.match(/className="w-16 sm:w-20 md:w-32 h-1/g)||[]).length,2);assert.equal((html.match(/min-w-\[64px\] sm:min-w-\[80px\]/g)||[]).length,2);});
 
+test('AR11 payoff chart range follows the strategy (strikes, 2-sigma move), clamped to 10%-50%',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      // AR11: chart range','      const buildColorChartData')+';globalThis.cr=chartRangePercent;',ctx);const r=ctx.cr;
+  const L=(strike,extra={})=>({type:'Call',action:'Buy',strike,expiry:45,iv:20,price:1,contracts:1,...extra});
+  assert.equal(r([L(405,{type:'Put'}),L(420.86,{type:'Put'}),L(479,{}),L(495,{})],450),0.2,'iron condor at 450');
+  assert.equal(r([L(450,{expiry:1,iv:5})],450),0.1,'floor');assert.equal(r([L(900)],450),0.5,'cap');assert.equal(r([L(450,{iv:80,expiry:365})],450),0.5);
+  assert.equal(r([{type:'Stock',strike:0,expiry:0,iv:0,price:450,contracts:1}],450),0.25,'stock only');assert.equal(r([],450),0.25);assert.equal(r([L(450)],0),0.25);
+  assert(html.includes('generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot))'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
