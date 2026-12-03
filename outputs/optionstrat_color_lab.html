@@ -589,7 +589,7 @@
           if (prevPrice && prevPrice > 0) {
             const dev = Math.abs(result.price - prevPrice) / prevPrice;
             if (dev > 0.20)
-              warnings.push(`Price deviates ${(dev * 100).toFixed(1)}% from previous ($${prevPrice.toFixed(2)})`);
+              warnings.push(`Price deviates ${(dev * 100).toFixed(1)}% from previous (${formatCurrency(prevPrice)})`);
           }
           const gold = GOLD_STANDARD[symbol];
           if (gold) {
@@ -1187,10 +1187,10 @@
                       {result.priceCandidates.length > 1 ? (
                         <select value={chosenPrice} onChange={e => setChosenPrice(parseFloat(e.target.value))}
                           className="w-full bg-gray-900 border border-gray-600 rounded px-2 py-1 text-white font-mono">
-                          {result.priceCandidates.map((p, i) => <option key={i} value={p}>${p.toFixed(2)}</option>)}
+                          {result.priceCandidates.map((p, i) => <option key={i} value={p}>{formatCurrency(p)}</option>)}
                         </select>
                       ) : (
-                        <div className="font-mono text-lg text-tasty-accent">{chosenPrice != null ? `$${chosenPrice.toFixed(2)}` : '—'}</div>
+                        <div className="font-mono text-lg text-tasty-accent">{chosenPrice != null ? formatCurrency(chosenPrice) : '—'}</div>
                       )}
                     </div>
                     <div className="bg-tasty-dark rounded p-3 border border-gray-700">
@@ -1227,9 +1227,9 @@
                   <section>
                     <h3 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-2">Comparison</h3>
                     <div className="text-xs space-y-1 text-gray-400">
-                      {prevPrice && <div>Previous session price: <span className="font-mono text-white">${prevPrice.toFixed(2)}</span> (Δ {((chosenPrice - prevPrice) / prevPrice * 100).toFixed(1)}%)</div>}
+                      {prevPrice && <div>Previous session price: <span className="font-mono text-white">{formatCurrency(prevPrice)}</span> (Δ {((chosenPrice - prevPrice) / prevPrice * 100).toFixed(1)}%)</div>}
                       {prevIv && <div>Previous session IV: <span className="font-mono text-white">{prevIv}%</span></div>}
-                      {gold && <div>Gold reference (illustrative): <span className="font-mono text-white">${gold.price.toFixed(2)}</span>, IV {gold.iv}%</div>}
+                      {gold && <div>Gold reference (illustrative): <span className="font-mono text-white">{formatCurrency(gold.price)}</span>, IV {gold.iv}%</div>}
                     </div>
                   </section>
                 )}
@@ -1294,7 +1294,7 @@
                 <Target size={14} className="text-yellow-400" /> Breakeven(s)
               </div>
               <div className="text-lg font-mono font-bold text-white">
-                {metrics.breakevens.length > 0 ? metrics.breakevens.map((b) => `$${b.toFixed(2)}`).join(', ') : 'None'}
+                {metrics.breakevens.length > 0 ? metrics.breakevens.map((b) => formatCurrency(b)).join(', ') : 'None'}
               </div>
             </div>
             <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
@@ -1376,7 +1376,7 @@
         if (!b) return null;
         if (b.symbol !== current.symbol) return `The active symbol changed from ${b.symbol} to ${current.symbol} after this price was requested.`;
         if (b.fetchedAt !== current.fetchedAt) return 'The underlying quote was refreshed or replaced after this price was requested.';
-        if (b.price !== current.price) return `The underlying price changed from $${b.price.toFixed(2)} to $${current.price.toFixed(2)} after this price was requested.`;
+        if (b.price !== current.price) return `The underlying price changed from ${formatCurrency(b.price)} to ${formatCurrency(current.price)} after this price was requested.`;
         return null;
       };
       // Validates each stored strategy on its own so one bad entry cannot discard the rest.
@@ -1701,7 +1701,7 @@
                     <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }}
                       formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: $${label}`} />
                   )}
-                  {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE $${b.toFixed(2)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
+                  {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} animationDuration={300} />
@@ -1872,7 +1872,7 @@
                 </button>
                 <div className="text-sm bg-gray-900 px-3 py-1.5 rounded border border-gray-700">
                   <span className={`font-mono font-bold ${totalCost > 0 ? 'text-tasty-danger' : 'text-tasty-accent'}`}>
-                    {totalCost > 0 ? `Debit $${totalCost.toFixed(2)}` : `Credit $${Math.abs(totalCost).toFixed(2)}`}
+                    {totalCost > 0 ? `Debit ${formatCurrency(totalCost)}` : `Credit ${formatCurrency(Math.abs(totalCost))}`}
                   </span>
                 </div>
               </div>
@@ -2013,7 +2013,7 @@
                 ))}
               </select>
               <span className="text-gray-500 text-[10px] font-mono">
-                spot ${spot.toFixed(2)} · iv30 {market.iv30 != null ? `${Math.round(market.iv30 * 10) / 10}%` : '—'} · relay: {relay || '—'}
+                spot {formatCurrency(spot)} · iv30 {market.iv30 != null ? `${Math.round(market.iv30 * 10) / 10}%` : '—'} · relay: {relay || '—'}
               </span>
             </div>
             <div className="grid grid-cols-12 gap-1 px-3 pb-1 text-[9px] text-gray-500 font-bold uppercase tracking-wider">
@@ -2035,7 +2035,7 @@
                 </div>
               )}
               {viewChain && rowsList.length === 0 && (
-                <div className="py-6 text-center text-xs text-gray-500">No listed strikes near ${spot.toFixed(2)}.</div>
+                <div className="py-6 text-center text-xs text-gray-500">No listed strikes near {formatCurrency(spot)}.</div>
               )}
             </div>
             <div className="border-t border-gray-700 px-4 py-2 text-[10px] text-gray-500 leading-relaxed">
@@ -2100,7 +2100,7 @@
                       </div>
                       <div className="flex items-center justify-between mt-3">
                         <div className="text-[10px] text-gray-400 font-mono">
-                          {strategy.legs.length} Leg{strategy.legs.length !== 1 ? 's' : ''} • Spot: ${strategy.underlyingPrice.toFixed(2)}
+                          {strategy.legs.length} Leg{strategy.legs.length !== 1 ? 's' : ''} • Spot: {formatCurrency(strategy.underlyingPrice)}
                         </div>
                         <button onClick={() => onLoad(strategy)} className="flex items-center gap-1.5 px-3 py-1 bg-tasty-accent hover:bg-tasty-accent/90 text-black text-[10px] font-bold uppercase rounded transition-colors">
                           <ExternalLink size={10} /> Load Strategy
@@ -2634,7 +2634,7 @@
                     </span>
                     {/* M2: the desktop price block is hidden below md, so show a compact price here. */}
                     <span className="md:hidden text-xs font-mono text-gray-400" aria-label="Current underlying price">
-                      {symbol} <span className="text-tasty-accent font-bold">${currentPrice.toFixed(2)}</span>
+                      {symbol} <span className="text-tasty-accent font-bold">{formatCurrency(currentPrice)}</span>
                       {marketError ? <span className="text-red-400"> · data error</span> : null}
                     </span>
                   </div>
@@ -2684,7 +2684,7 @@
                   </button>
                   <div className="hidden md:flex flex-col text-xs text-right">
                     <span className="text-gray-400">{market && market.name ? `${symbol} · ${market.name}` : 'Price'}</span>
-                    <span className="font-mono text-tasty-accent text-lg">${currentPrice.toFixed(2)}</span>
+                    <span className="font-mono text-tasty-accent text-lg">{formatCurrency(currentPrice)}</span>
                     <span className="text-[10px] text-gray-500 font-mono">
                       {marketError
                         ? <span className="text-red-400">data error</span>
@@ -2775,10 +2775,10 @@
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
                     <p className="text-gray-500 text-xs">Underlying {market && market.symbol ? `· ${market.symbol}` : ''}</p>
-                    <p className="text-xl font-bold text-white font-mono">${currentPrice.toFixed(2)}</p>
+                    <p className="text-xl font-bold text-white font-mono">{formatCurrency(currentPrice)}</p>
                     {market && market.prevClose != null && (
                       <p className="text-[10px] text-gray-500 font-mono">
-                        prev close ${Number(market.prevClose).toFixed(2)} (
+                        prev close {formatCurrency(Number(market.prevClose))} (
                         <span className={(currentPrice - market.prevClose) >= 0 ? 'text-tasty-accent' : 'text-tasty-danger'}>
                           {(currentPrice - market.prevClose) >= 0 ? '+' : ''}{((currentPrice - market.prevClose) / market.prevClose * 100).toFixed(2)}%
                         </span>)
@@ -2806,7 +2806,7 @@
                       <div>
                         <div className="font-bold mb-1">Step 10 — Verify before trusting</div>
                         <div className="text-yellow-200/80 leading-relaxed">
-                          The built-in engine computes P/L at spot ({`$${currentPrice.toFixed(2)}`}) at expiry ={' '}
+                          The built-in engine computes P/L at spot ({formatCurrency(currentPrice)}) at expiry ={' '}
                           <span className="font-mono text-white font-bold">{referenceAtExpiry !== null ? formatCurrency(referenceAtExpiry) : '—'}</span>.
                           After running the Python code, check that its P/L at the same spot matches. If it does not match, the generated code is incorrect.
                         </div>

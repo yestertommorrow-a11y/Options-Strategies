@@ -277,7 +277,8 @@ test('S7 leg editor and saved-strategy aging keep fractional DTE',()=>{assert.eq
 test('S7 chain expiry labels use the New York date',()=>assert(html.includes("year: '2-digit', timeZone: 'America/New_York' })")));
 
 // ---- S6 (typing in the ticker box does not silently drop an AI price suggestion) ----
-const staleFn=()=>vm.runInContext('verificationStaleReason',baseContext());
+// verificationStaleReason uses formatCurrency, which the real app defines globally before it.
+const staleFn=()=>{const ctx=baseContext();ctx.Intl=Intl;vm.runInContext(slice('      const formatCurrency','      /* ===='),ctx);return vm.runInContext('verificationStaleReason',ctx);};
 test('S6 staleness depends on the active underlying, not on typing',()=>{const f=staleFn();const basis={symbol:'SPY',price:600,fetchedAt:5};
   assert.equal(f(null,{symbol:'SPY',price:600,fetchedAt:5}),null);assert.equal(f({basis},{symbol:'SPY',price:600,fetchedAt:5}),null);
   assert(/SPY to QQQ/.test(f({basis},{symbol:'QQQ',price:600,fetchedAt:5})));assert(/refreshed or replaced/.test(f({basis},{symbol:'SPY',price:600,fetchedAt:9})));
@@ -503,6 +504,12 @@ test('AR6 AppDialog: validates, closes then calls onOk, Escape and Cancel close 
   assert.deepEqual(d.log.map(x=>[...x]),[['close'],['ok','480']]);
   const c=run({title:'Delete?',danger:true});out=c.render();find(out,n=>n.type==='button'&&n.props.children==='Cancel').props.onClick();
   out.props.onKeyDown({key:'Escape',stopPropagation(){}});assert.deepEqual(c.log.map(x=>[...x]),[['close'],['close']]);});
+
+test('AR7 user-facing dollar amounts use formatCurrency (thousands separators), not "$" + toFixed(2)',()=>{
+  const left=(html.match(/\$\$\{[^}]*toFixed\(2\)\}|\$\{[^}]*\.toFixed\(2\)\}(?=<|\s\(|\.|`\})/g)||[]).filter(s=>!s.includes('1e6'));
+  assert.deepEqual(left,[],'still formatted by hand: '+left.join(' | '));
+  const ctx=vm.createContext({Intl});vm.runInContext(slice('      const formatCurrency','      /* ====')+';globalThis.f=formatCurrency;',ctx);
+  assert.equal(ctx.f(1234.5),'$1,234.50');assert.equal(ctx.f(-1586),'-$1,586.00');});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
