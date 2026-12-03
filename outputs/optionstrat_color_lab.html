@@ -965,16 +965,18 @@
          STEP 13 — GOVERNANCE PANEL
          ================================================================ */
       const GovernancePanel = ({ open, onClose, callStats, enabled, onToggle, persist, onTogglePersist }) => {
+        const panelRef = useRef(null);
+        useModal(panelRef, onClose, open);
         if (!open) return null;
         return (
           <div className="fixed inset-0 z-[110] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-tasty-panel rounded-xl border border-gray-700 shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
+            <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="governance-title" tabIndex={-1} className="bg-tasty-panel rounded-xl border border-gray-700 shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
               <div className="sticky top-0 bg-tasty-panel border-b border-gray-700 px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <Shield className="text-tasty-accent" size={20} />
-                  <h2 className="text-lg font-bold text-white">Governance & Charter</h2>
+                  <h2 id="governance-title" className="text-lg font-bold text-white">Governance & Charter</h2>
                 </div>
-                <button onClick={onClose} className="text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
+                <button type="button" aria-label="Close governance panel" onClick={onClose} className="chart-step text-gray-400 hover:text-white text-2xl leading-none">&times;</button>
               </div>
               <div className="p-6 space-y-6 text-sm text-gray-300">
                 <section>
@@ -1108,14 +1110,39 @@
       /* ================================================================
          STEP 6 — PRICE VERIFICATION MODAL (HITL gate)
          ================================================================ */
+      // Modal keyboard behaviour shared by every overlay: focus moves inside on open, Tab and
+      // Shift+Tab stay inside, Escape calls onClose, and focus returns to the opener on close.
+      const MODAL_FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+      const useModal = (ref, onClose, active = true) => {
+        const closeRef = useRef(onClose);
+        closeRef.current = onClose;
+        useEffect(() => {
+          if (!active) return undefined;
+          const el = ref.current, opener = document.activeElement;
+          if (el && !el.contains(document.activeElement)) (el.querySelector(MODAL_FOCUSABLE) || el).focus();
+          const onKey = e => {
+            if (e.key === 'Escape') { e.stopPropagation(); closeRef.current?.(); return; }
+            if (e.key !== 'Tab' || !el) return;
+            const items = [...el.querySelectorAll(MODAL_FOCUSABLE)].filter(n => n.getClientRects().length);
+            if (!items.length) { e.preventDefault(); return; }
+            const first = items[0], last = items[items.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (document.activeElement === last || !el.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+          };
+          el?.addEventListener('keydown', onKey);
+          return () => { el?.removeEventListener('keydown', onKey); if (opener && opener.focus && document.contains(opener)) opener.focus(); };
+        }, [active]);
+      };
+
       // In-page replacement for window.prompt / window.confirm, which embedded or sandboxed views
       // block (the button then silently does nothing). spec: { title, message, input, initial,
       // confirmLabel, danger, validate(value) -> error text or null, onOk(value) }.
       const AppDialog = ({ spec, onClose }) => {
         const [value, setValue] = useState(spec.initial ?? '');
         const [error, setError] = useState(null);
-        const focusRef = useRef(null);
+        const focusRef = useRef(null), formRef = useRef(null);
         useEffect(() => { focusRef.current?.focus(); if (spec.input) focusRef.current?.select(); }, []);
+        useModal(formRef, onClose);
         const submit = e => {
           e.preventDefault();
           const err = spec.validate ? spec.validate(value) : null;
@@ -1123,8 +1150,8 @@
           onClose(); spec.onOk(value);
         };
         return (
-          <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
-            <form role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby={spec.message ? 'app-dialog-message' : undefined} onSubmit={submit}
+          <div className="fixed inset-0 z-[130] bg-black/70 flex items-center justify-center p-4" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+            <form ref={formRef} role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby={spec.message ? 'app-dialog-message' : undefined} onSubmit={submit}
               className="w-full max-w-sm bg-tasty-panel border border-gray-700 rounded-xl p-5 shadow-2xl">
               <h2 id="app-dialog-title" className="font-bold text-white">{spec.title}</h2>
               {spec.message && <p id="app-dialog-message" className="text-sm text-gray-300 mt-2 whitespace-pre-line">{spec.message}</p>}
@@ -1152,17 +1179,19 @@
             setChosenIv(pending.result.iv);
           }
         }, [pending]);
+        const modalRef = useRef(null);
+        useModal(modalRef, onReject, !!pending); // Escape = reject (the safe choice)
         if (!pending) return null;
         const { result, validation } = pending;
         const gold = GOLD_STANDARD[symbol];
 
         return (
           <div className="fixed inset-0 z-[120] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-tasty-panel rounded-xl border border-yellow-600/50 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="verify-title" tabIndex={-1} className="bg-tasty-panel rounded-xl border border-yellow-600/50 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
               <div className="bg-yellow-900/30 border-b border-yellow-700/50 px-6 py-4 flex items-center gap-3">
                 <AlertTriangle className="text-yellow-400 flex-shrink-0" size={20} />
                 <div>
-                  <h2 className="text-lg font-bold text-white">Verify Price Before Use</h2>
+                  <h2 id="verify-title" className="text-lg font-bold text-white">Verify Price Before Use</h2>
                   <p className="text-xs text-yellow-200/80">LLM-extracted values require human confirmation (Step 6 HITL)</p>
                 </div>
               </div>

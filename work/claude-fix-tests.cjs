@@ -490,7 +490,7 @@ test('AR6 no native prompt/confirm remains; manual price parser accepts $ and th
 test('AR6 save with a blank name is refused by the dialog; a padded name is trimmed',()=>{
   assert.equal(trySave([leg],{name:'   '}).saved,null);assert.equal(trySave([leg],{name:'  Condor A  '}).saved[0].name,'Condor A');});
 test('AR6 AppDialog: validates, closes then calls onOk, Escape and Cancel close without onOk',()=>{
-  const babel=require('./babel.min.cjs');const src=babel.transform(slice('      const AppDialog','      const PriceVerificationModal'),{presets:['react']}).code;
+  const babel=require('./babel.min.cjs');const src=babel.transform(slice('      // Modal keyboard behaviour','      const PriceVerificationModal'),{presets:['react']}).code;
   let state=[],si=0;const hooks={useState:v=>{const i=si++;if(!(i in state))state[i]=typeof v==='function'?v():v;return [state[i],n=>{state[i]=n}]},useRef:()=>({current:null}),useEffect:()=>{}};
   const ctx=vm.createContext({...hooks,React:{createElement:(type,props,...children)=>({type,props:{...props,children:children.length<2?children[0]:children}})}});
   vm.runInContext(src+';globalThis.D=AppDialog;',ctx);
@@ -517,6 +517,22 @@ test('AR8 alert() inside App opens the in-page dialog; OK-only notices have no C
   assert(app.indexOf('alert(')>=decl,'an alert() call appears before the App-scoped alert is declared');
   assert(!/window\.alert\(/.test(html));assert(/\{!spec\.infoOnly && <button type="button"/.test(html));
   assert(html.includes('whitespace-pre-line">{spec.message}'),'multi-line notices keep their line breaks');});
+
+test('AR9 useModal: focuses inside, Tab wraps both ways, Escape closes, focus returns to the opener',()=>{
+  const src=slice('      // Modal keyboard behaviour','      // In-page replacement');let cleanup=null,handler=null,closed=0;
+  const doc={activeElement:null,contains:()=>true};const node=n=>({n,focus(){doc.activeElement=this},getClientRects:()=>[1]});
+  const opener=node('opener'),a=node('a'),b=node('b'),c=node('c');doc.activeElement=opener;
+  const el={contains:x=>[a,b,c].includes(x),querySelector:()=>a,querySelectorAll:()=>[a,b,c],addEventListener:(t,f)=>{handler=f},removeEventListener:()=>{handler=null},focus(){}};
+  const ctx=vm.createContext({document:doc,useRef:v=>({current:v}),useEffect:f=>{cleanup=f()}});vm.runInContext(src+';globalThis.u=useModal;',ctx);
+  ctx.u({current:el},()=>closed++,true);assert.equal(doc.activeElement,a,'focus moved inside');
+  const key=(k,shift=false)=>{let prevented=false;handler({key:k,shiftKey:shift,preventDefault(){prevented=true},stopPropagation(){}});return prevented;};
+  c.focus();assert(key('Tab'));assert.equal(doc.activeElement,a,'Tab from last wraps to first');
+  a.focus();assert(key('Tab',true));assert.equal(doc.activeElement,c,'Shift+Tab from first wraps to last');
+  b.focus();assert(!key('Tab'),'middle Tab is left to the browser');key('Escape');assert.equal(closed,1);
+  cleanup();assert.equal(doc.activeElement,opener,'focus restored');assert.equal(handler,null);
+  cleanup=null;ctx.u({current:el},()=>closed++,false);assert.equal(cleanup,undefined,'inactive modal does nothing');
+  for(const id of ['governance-title','verify-title'])assert(html.includes(`role="dialog" aria-modal="true" aria-labelledby="${id}"`),id);
+  assert(html.includes('aria-label="Close governance panel"')&&html.includes('useModal(modalRef, onReject, !!pending)')&&html.includes('z-[130] bg-black/70'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
