@@ -571,6 +571,14 @@ test('AR19 price/source/error changes are announced once; the scenario table is 
   assert(!/aria-live="polite">\s*<p className="lab-kicker">Explore/.test(html));
   const i=html.indexOf('<p className="sr-only" role="status">{marketError');assert(i>0);assert(html.slice(i,i+400).includes('Price unchanged at ${formatCurrency(currentPrice)}'));});
 
+test('AR21 Ctrl/Cmd+Z undoes a leg edit outside fields and dialogs',()=>{
+  const src=slice('        // AR21: Ctrl+Z','        const [strategyType, setStrategyType]');let handler=null,undone=0;
+  const ctx=vm.createContext({undo:()=>undone++,useRef:v=>({current:v}),useEffect:f=>f(),String,window:{addEventListener:(t,f)=>{handler=f},removeEventListener(){}}});
+  vm.runInContext(src,ctx);const press=(o,inField=false)=>{let prevented=false;handler({key:'z',ctrlKey:false,metaKey:false,shiftKey:false,altKey:false,...o,target:{closest:()=>inField?{}:null},preventDefault(){prevented=true}});return prevented;};
+  assert(press({ctrlKey:true}));assert(press({metaKey:true,key:'Z'}));assert.equal(undone,2);
+  assert(!press({ctrlKey:true},true),'inside a field the browser undo applies');assert(!press({ctrlKey:true,shiftKey:true}));assert(!press({key:'z'}));assert(!press({ctrlKey:true,key:'y'}));assert.equal(undone,2);
+  assert(html.includes('aria-keyshortcuts="Control+Z Meta+Z"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
