@@ -103,6 +103,9 @@
       .chart-step { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; }
       .chart-step:focus-visible { outline: 2px solid #00d09c; outline-offset: 1px; }
       .tap-28 { min-height: 28px; display: inline-flex; align-items: center; }
+      /* AR17: Tailwind gray-500 text is about 3:1 on these dark panels (WCAG AA needs 4.5:1 for
+         small text). Lift it to gray-400; hover:text-* classes still win on specificity. */
+      body .text-gray-500 { color: #9ca3af; }
     </style>
 
     <!--

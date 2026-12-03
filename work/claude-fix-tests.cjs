@@ -558,6 +558,12 @@ test('AR15 payoff lines are not animated, so they never lag behind the unanimate
 test('AR16 chart tooltip shows the price as currency (no raw float such as $591.0880000000001)',()=>{
   assert(html.includes('labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`}'));assert(!html.includes('`Price: $${label}`'));});
 
+test('AR17 gray-500 text is lifted to gray-400 for WCAG AA contrast on the dark panels',()=>{
+  assert(html.includes('body .text-gray-500 { color: #9ca3af; }'));
+  const lum=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b;};
+  const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/(y+.05);};
+  for(const bg of ['#0f172a','#111827','#1e293b'])assert(ratio('#9ca3af',bg)>=4.5,`#9ca3af on ${bg}: ${ratio('#9ca3af',bg).toFixed(2)}`);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
