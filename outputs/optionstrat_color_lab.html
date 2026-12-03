@@ -1475,10 +1475,13 @@
         return ticks;
       };
       // Compact axis money: $1,250 / -$2.5k / $1.2M, never more than two decimals.
-      const axisCurrency = v => {
-        const a = Math.abs(v), sign = v < 0 ? '-' : '';
-        if (a >= 1e6) return `${sign}$${+(a / 1e6).toFixed(2)}M`;
-        if (a >= 1e4) return `${sign}$${+(a / 1e3).toFixed(1)}k`;
+      // `scale` (the axis's largest |tick|) keeps one unit across an axis: -$5k next to $10k,
+      // never -$5,000 next to $10k.
+      const axisCurrency = (v, scale = Math.abs(v)) => {
+        const a = Math.abs(v), sign = v < 0 ? '-' : '', s = Math.max(a, Math.abs(scale) || 0);
+        if (a === 0) return '$0';
+        if (s >= 1e6) return `${sign}$${+(a / 1e6).toFixed(2)}M`;
+        if (s >= 1e4) return `${sign}$${+(a / 1e3).toFixed(1)}k`;
         return `${sign}$${a.toLocaleString('en-US', { maximumFractionDigits: a < 10 ? 2 : 0 })}`;
       };
       // Breakeven labels sit at the top of the plot; when two lines are closer than the label
@@ -1739,8 +1742,8 @@
                   <Area type="linear" dataKey="profitFill" baseValue={0} fill="#14b8a6" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   <Area type="linear" dataKey="lossFill" baseValue={0} fill="#f43f5e" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   {showLegs && legs.map((leg,i)=><Line key={leg.id} type="linear" dataKey={`leg${i}`} name={`Leg ${i+1}: ${leg.action} ${leg.type}`} stroke={LEG_COLORS[i%LEG_COLORS.length]} strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={false}/>)}
-                  <XAxis dataKey="price" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} domain={['auto', 'auto']} type="number" tickFormatter={(v) => `$${v}`} />
-                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={axisCurrency} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
+                  <XAxis dataKey="price" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} domain={['auto', 'auto']} type="number" tickFormatter={axisCurrency} />
+                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
                   {!isDragging && (
                     <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }}
                       formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />

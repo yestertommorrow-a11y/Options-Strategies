@@ -590,6 +590,13 @@ test('AR22 Greek unit labels are true: theta = $/day, vega = $/IV point, delta =
 test('AR23 Strategy Legs heading stays on one line; its toolbar wraps instead',()=>{
   assert(html.includes('<div className="flex flex-wrap justify-between items-center mb-6 gap-4">\n              <h2 className="text-xl font-bold text-tasty-text flex items-center gap-2 whitespace-nowrap">'));});
 
+test('AR24 x-axis ticks use the same compact money format as the y-axis ($6,000, not $6000)',()=>{
+  assert(html.includes("type=\"number\" tickFormatter={axisCurrency} />"));assert(!html.includes('tickFormatter={(v) => `$${v}`}'));
+  assert.equal(chartApi().axisCurrency(6000),'$6,000');assert.equal(chartApi().axisCurrency(540),'$540');
+  const f=chartApi().axisCurrency;assert.deepEqual([-25000,-5000,0,5000,10000].map(v=>f(v,25000)),['-$25k','-$5k','$0','$5k','$10k'],'one unit per axis');
+  assert.equal(f(2500000,2500000),'$2.5M');assert.equal(f(500000,2500000),'$0.5M');
+  assert(html.includes('tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
