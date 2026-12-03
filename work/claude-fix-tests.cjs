@@ -555,6 +555,9 @@ test('AR15 payoff lines are not animated, so they never lag behind the unanimate
   const series=chart.match(/<(Line|Area) [^\n]*\/>/g)||[];assert(series.length>=4,'series found');
   for(const s of series)assert(/isAnimationActive=\{false\}/.test(s),'animated series: '+s.slice(0,80));});
 
+test('AR16 chart tooltip shows the price as currency (no raw float such as $591.0880000000001)',()=>{
+  assert(html.includes('labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`}'));assert(!html.includes('`Price: $${label}`'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

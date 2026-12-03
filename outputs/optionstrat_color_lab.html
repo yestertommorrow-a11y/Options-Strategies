@@ -1740,7 +1740,7 @@
                   <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={axisCurrency} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
                   {!isDragging && (
                     <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }}
-                      formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: $${label}`} />
+                      formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />
                   )}
                   {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
