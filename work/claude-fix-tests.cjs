@@ -587,6 +587,9 @@ test('AR22 Greek unit labels are true: theta = $/day, vega = $/IV point, delta =
   assert(Math.abs(g.theta-theta)<Math.abs(theta)*.03+.05,`theta ${g.theta} vs ${theta}`);assert(Math.abs(g.vega-vega)<Math.abs(vega)*.03+.05,`vega ${g.vega} vs ${vega}`);assert(Math.abs(g.delta-delta)<.5,`delta ${g.delta} vs ${delta}`);
   for(const u of ['unit="share-equivalent ($ per $1 move)"','unit="delta change per $1 move"','unit="$ per day"','unit="$ per 1 IV point"'])assert(html.includes(u),u);});
 
+test('AR23 Strategy Legs heading stays on one line; its toolbar wraps instead',()=>{
+  assert(html.includes('<div className="flex flex-wrap justify-between items-center mb-6 gap-4">\n              <h2 className="text-xl font-bold text-tasty-text flex items-center gap-2 whitespace-nowrap">'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
