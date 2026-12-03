@@ -1127,14 +1127,14 @@
             <form role="dialog" aria-modal="true" aria-labelledby="app-dialog-title" aria-describedby={spec.message ? 'app-dialog-message' : undefined} onSubmit={submit}
               className="w-full max-w-sm bg-tasty-panel border border-gray-700 rounded-xl p-5 shadow-2xl">
               <h2 id="app-dialog-title" className="font-bold text-white">{spec.title}</h2>
-              {spec.message && <p id="app-dialog-message" className="text-sm text-gray-400 mt-2">{spec.message}</p>}
+              {spec.message && <p id="app-dialog-message" className="text-sm text-gray-300 mt-2 whitespace-pre-line">{spec.message}</p>}
               {spec.input && <input ref={focusRef} aria-label={spec.title} value={value} aria-invalid={!!error}
                 onChange={e => { setValue(e.target.value); setError(null); }}
                 className="leg-input w-full mt-3 bg-gray-900 border border-gray-600 rounded p-2 text-white focus:border-tasty-accent outline-none" />}
               {error && <p role="alert" className="text-sm text-rose-300 mt-2">{error}</p>}
               <div className="flex justify-end gap-2 mt-4">
-                <button type="button" ref={spec.input ? undefined : focusRef} onClick={onClose} className="px-4 py-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200">Cancel</button>
-                <button type="submit" className={`px-4 py-2 rounded font-bold ${spec.danger ? 'bg-rose-700 hover:bg-rose-600 text-white' : 'bg-tasty-accent text-black'}`}>{spec.confirmLabel || 'OK'}</button>
+                {!spec.infoOnly && <button type="button" ref={spec.input ? undefined : focusRef} onClick={onClose} className="px-4 py-2 rounded bg-gray-800 hover:bg-gray-700 text-gray-200">Cancel</button>}
+                <button type="submit" ref={spec.infoOnly ? focusRef : undefined} className={`px-4 py-2 rounded font-bold ${spec.danger ? 'bg-rose-700 hover:bg-rose-600 text-white' : 'bg-tasty-accent text-black'}`}>{spec.confirmLabel || 'OK'}</button>
               </div>
             </form>
           </div>
@@ -2128,6 +2128,9 @@
         const [currentPrice, setCurrentPrice] = useState(450);
         const [iv, setIv] = useState(20);
         const [dialog, setDialog] = useState(null);
+        // AR8: inside App, alert() opens the in-page dialog (OK only) instead of the native one,
+        // which embedded or sandboxed views suppress, losing messages such as "Import rejected".
+        const alert = message => setDialog({ title: 'Notice', message: String(message), confirmLabel: 'OK', infoOnly: true, onOk: () => {} });
         const [model,setModel]=useState({rate:.05,dividend:0,commission:0,stockCommission:0,slippage:0});
         const [rawLegs,setRawLegs]=useState([]);
         const [history,setHistory]=useState([]);

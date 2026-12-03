@@ -511,6 +511,13 @@ test('AR7 user-facing dollar amounts use formatCurrency (thousands separators), 
   const ctx=vm.createContext({Intl});vm.runInContext(slice('      const formatCurrency','      /* ====')+';globalThis.f=formatCurrency;',ctx);
   assert.equal(ctx.f(1234.5),'$1,234.50');assert.equal(ctx.f(-1586),'-$1,586.00');});
 
+test('AR8 alert() inside App opens the in-page dialog; OK-only notices have no Cancel',()=>{
+  const app=slice('      const App = () => {','      // Top-level error boundary').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n');
+  const decl=app.indexOf('const alert = message => setDialog(');assert(decl>0,'App-scoped alert missing');
+  assert(app.indexOf('alert(')>=decl,'an alert() call appears before the App-scoped alert is declared');
+  assert(!/window\.alert\(/.test(html));assert(/\{!spec\.infoOnly && <button type="button"/.test(html));
+  assert(html.includes('whitespace-pre-line">{spec.message}'),'multi-line notices keep their line breaks');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
