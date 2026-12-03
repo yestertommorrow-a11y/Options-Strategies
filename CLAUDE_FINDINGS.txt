@@ -718,6 +718,11 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR22 Greek tiles show units on screen ("$ per day", "$ per 1 IV point", ...) instead of only
         in a hover title. A new check confirms the units against finite differences of the
         position P/L (theta over one day, vega over one IV point, delta over $0.02).
+   AR23 "Strategy Legs" heading stays on one line; its toolbar wraps instead.
+   AR24 X-axis ticks get thousands separators ($6,000); each y-axis uses one unit (-$5k beside
+        $10k, not -$5,000 beside $10k). Checked at spot $450 and $6,000.
+   Round ended at 87% of the 5-hour usage window (stop rule 95%), 23 kept experiments, 0
+   discarded; checks went from 141 to 165. Nothing pushed; main and the live sites are unchanged.
    Observed, not changed: on one load the Yahoo quote did arrive through a relay; the CBOE chain
    still did not. Direct CORS attempts still log console errors by design (direct first, so no
    relay sees the ticker if CORS ever opens). results.tsv (untracked) has one row per experiment.
