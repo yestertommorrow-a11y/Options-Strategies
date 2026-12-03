@@ -1596,7 +1596,7 @@
           const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
           const a=document.createElement('a'); a.href=url; a.download=`scenario_${safeFileName(meta.symbol, 'underlying')}_${localDateStamp()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
         };
-        return <section className="lab-panel" aria-label="Scenario analysis" aria-live="polite">
+        return <section className="lab-panel" aria-label="Scenario analysis">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="lab-kicker">Explore the trade</p><h2 className="text-xl font-bold mt-1">Scenario Lab</h2></div>
           <button disabled={!legs.length} onClick={exportCSV} className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm disabled:opacity-40">Export CSV</button></div>
           <div className="lab-summary">
@@ -2743,6 +2743,10 @@
                 </div>
               </div>
             </header>
+            {/* AR19: one polite announcement when the price, its source or a data error changes. */}
+            <p className="sr-only" role="status">{marketError
+              ? `${symbol}: data error${typeof marketError === 'string' ? ` (${marketError})` : ''}. Price unchanged at ${formatCurrency(currentPrice)}.`
+              : `${symbol} ${formatCurrency(currentPrice)}, ${market ? (market.source || 'quote') : underlyingSource}.`}</p>
 
             <CharterBanner onOpen={() => setGovernanceOpen(true)} />
 

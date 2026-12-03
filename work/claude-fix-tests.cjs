@@ -566,6 +566,11 @@ test('AR17 gray-500 text is lifted to gray-400 for WCAG AA contrast on the dark 
   // AR18: the theme loss red also clears 4.5:1 for small text on the panels.
   assert(html.includes("danger: '#ff5c5c'"));for(const bg of ['#0f172a','#111827','#1e293b'])assert(ratio('#ff5c5c',bg)>=4.5,`#ff5c5c on ${bg}`);});
 
+test('AR19 price/source/error changes are announced once; the scenario table is not a live region',()=>{
+  assert(html.includes('<section className="lab-panel" aria-label="Scenario analysis">'),'scenario section must not be aria-live');
+  assert(!/aria-live="polite">\s*<p className="lab-kicker">Explore/.test(html));
+  const i=html.indexOf('<p className="sr-only" role="status">{marketError');assert(i>0);assert(html.slice(i,i+400).includes('Price unchanged at ${formatCurrency(currentPrice)}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
