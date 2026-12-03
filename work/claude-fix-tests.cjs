@@ -76,7 +76,9 @@ test('F3 parseStoredStrategies validates per entry',()=>{const ctx=baseContext()
   const r=p(JSON.stringify([saved(),saved({legs:[{...leg,iv:600}]}),null,saved()]));assert.equal(r.valid.length,2);assert.equal(r.rejected,2);assert(r.needsBackup);
   assert.deepEqual({...p('{}'),valid:[]},{valid:[],rejected:0,needsBackup:true});});
 const trySave=(legs,{price=600,iv=18,name='My strategy'}={})=>{const ctx=baseContext();const out={alerts:[],saved:null};
-  Object.assign(ctx,{strategyType:'Custom',symbol:'SPY',legs,currentPrice:price,iv,model,alert:m=>out.alerts.push(m),window:{prompt:()=>name},setSavedStrategies:f=>{out.saved=f([])}});
+  Object.assign(ctx,{strategyType:'Custom',symbol:'SPY',legs,currentPrice:price,iv,model,alert:m=>out.alerts.push(m),setSavedStrategies:f=>{out.saved=f([])},
+    // AR6: the name now comes from the in-page dialog; answer it the way the user would.
+    setDialog:spec=>{out.dialog=spec;if(spec.validate&&spec.validate(name))return;spec.onOk(name);}});
   vm.runInContext(saveSrc+'saveCurrentStrategy();',ctx);return out;};
 for(const [label,legs,opts] of [['zero legs',[]],['41 legs',Array(41).fill(leg)],['leg IV 600',[{...leg,iv:600}]],['DTE 4000',[{...leg,expiry:4000}]],['underlying 200000',[leg],{price:200000}]])
   test(`F3 save rejects strategy the loader would reject: ${label}`,()=>{const r=trySave(legs,opts);assert.equal(r.saved,null);assert.equal(r.alerts.length,1);assert(/Cannot save/.test(r.alerts[0]));});
@@ -478,6 +480,29 @@ test('AR5 comparison says when spot moved since A was captured',()=>{
   assert.equal(f(450,450),null);assert.equal(f(450,452),null);assert.equal(f(undefined,739),null,'old snapshots without spot stay silent');assert.equal(f(450,0),null);
   const n=f(450,739.21);assert(/\$450\.00/.test(n)&&/\$739\.21/.test(n)&&/\+64\.3%/.test(n),n);assert(/-10\.0%/.test(f(500,450)));
   assert(html.includes('setCompareSnapshot({symbol,spot:currentPrice,legs:'));});
+
+test('AR6 no native prompt/confirm remains; manual price parser accepts $ and thousands commas only',()=>{
+  assert(!/window\.prompt\(|window\.confirm\(/.test(html),'native dialog still used');
+  const ctx=baseContext();vm.runInContext(slice('      // Manual underlying price','      // Local calendar date')+';globalThis.pm=parseManualPrice;',ctx);const p=ctx.pm;
+  assert.equal(p('480'),480);assert.equal(p(' $480.25 '),480.25);assert.equal(p('1,234.5'),1234.5);assert.equal(p('.5'),0.5);assert.equal(p('100000'),100000);
+  for(const bad of ['', ' ', '0', '-5', '100000.01', 'abc', '1e3', '12,34', '$', null, undefined, '4 80', 'Infinity'])assert.equal(p(bad),null,JSON.stringify(bad));});
+test('AR6 save with a blank name is refused by the dialog; a padded name is trimmed',()=>{
+  assert.equal(trySave([leg],{name:'   '}).saved,null);assert.equal(trySave([leg],{name:'  Condor A  '}).saved[0].name,'Condor A');});
+test('AR6 AppDialog: validates, closes then calls onOk, Escape and Cancel close without onOk',()=>{
+  const babel=require('./babel.min.cjs');const src=babel.transform(slice('      const AppDialog','      const PriceVerificationModal'),{presets:['react']}).code;
+  let state=[],si=0;const hooks={useState:v=>{const i=si++;if(!(i in state))state[i]=typeof v==='function'?v():v;return [state[i],n=>{state[i]=n}]},useRef:()=>({current:null}),useEffect:()=>{}};
+  const ctx=vm.createContext({...hooks,React:{createElement:(type,props,...children)=>({type,props:{...props,children:children.length<2?children[0]:children}})}});
+  vm.runInContext(src+';globalThis.D=AppDialog;',ctx);
+  const find=(n,pred)=>!n||typeof n!=='object'?null:pred(n)?n:[].concat(n.props?.children??[]).map(c=>find(c,pred)).find(Boolean)||null;
+  const run=(spec)=>{state=[];const log=[];const render=()=>{si=0;return ctx.D({spec:{...spec,onOk:v=>log.push(['ok',v])},onClose:()=>log.push(['close'])});};return {render,log};};
+  const d=run({title:'Set SPY price',input:true,initial:'450',validate:v=>v==='bad'?'nope':null});let out=d.render();
+  const form=find(out,n=>n.type==='form');assert.equal(form.props.role,'dialog');assert.equal(form.props['aria-modal'],'true');
+  find(out,n=>n.type==='input').props.onChange({target:{value:'bad'}});out=d.render();find(out,n=>n.type==='form').props.onSubmit({preventDefault(){}});out=d.render();
+  assert.deepEqual(d.log,[]);assert(find(out,n=>n.props?.role==='alert'),'error shown');
+  find(out,n=>n.type==='input').props.onChange({target:{value:'480'}});out=d.render();find(out,n=>n.type==='form').props.onSubmit({preventDefault(){}});
+  assert.deepEqual(d.log.map(x=>[...x]),[['close'],['ok','480']]);
+  const c=run({title:'Delete?',danger:true});out=c.render();find(out,n=>n.type==='button'&&n.props.children==='Cancel').props.onClick();
+  out.props.onKeyDown({key:'Escape',stopPropagation(){}});assert.deepEqual(c.log.map(x=>[...x]),[['close'],['close']]);});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
