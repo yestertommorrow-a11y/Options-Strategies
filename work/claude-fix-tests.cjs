@@ -534,6 +534,10 @@ test('AR9 useModal: focuses inside, Tab wraps both ways, Escape closes, focus re
   for(const id of ['governance-title','verify-title'])assert(html.includes(`role="dialog" aria-modal="true" aria-labelledby="${id}"`),id);
   assert(html.includes('aria-label="Close governance panel"')&&html.includes('useModal(modalRef, onReject, !!pending)')&&html.includes('z-[130] bg-black/70'));});
 
+test('AR10 chart time/IV pills use compact spacing below the sm breakpoint (fit a 375px phone)',()=>{
+  assert.equal((html.match(/flex items-center gap-2 sm:gap-4 max-w-full bg-gray-900 px-3 py-1\.5 rounded-full/g)||[]).length,2);
+  assert.equal((html.match(/className="w-16 sm:w-20 md:w-32 h-1/g)||[]).length,2);assert.equal((html.match(/min-w-\[64px\] sm:min-w-\[80px\]/g)||[]).length,2);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

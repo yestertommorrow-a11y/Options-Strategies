@@ -1675,26 +1675,26 @@
                 </div>
               </div>
               <div className="flex flex-wrap gap-4 select-none">
-                <div className="flex items-center gap-4 bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700 shadow-inner">
-                  <div className="flex items-center gap-2 text-xs text-tasty-accent font-bold uppercase tracking-wider min-w-[80px]">
+                <div className="flex items-center gap-2 sm:gap-4 max-w-full bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700 shadow-inner">
+                  <div className="flex items-center gap-2 text-xs text-tasty-accent font-bold uppercase tracking-wider min-w-[64px] sm:min-w-[80px]">
                     <Clock size={14} /><span>T+{simulatedDays} Days</span>
                   </div>
                   <div className="h-4 w-px bg-gray-700 mx-1"></div>
                   <div className="flex items-center gap-2">
                     <button type="button" aria-label="One day earlier" title="One day earlier" onClick={() => handleDayChange(-1)} className="chart-step hover:bg-gray-700 rounded text-gray-400 hover:text-white"><Minus size={14} /></button>
-                    <input aria-label="Days passed" type="range" min="0" max={maxExpiry} value={simulatedDays} onChange={(e) => setSimulatedDays(Number(e.target.value))} className="w-20 md:w-32 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-tasty-accent" />
+                    <input aria-label="Days passed" type="range" min="0" max={maxExpiry} value={simulatedDays} onChange={(e) => setSimulatedDays(Number(e.target.value))} className="w-16 sm:w-20 md:w-32 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-tasty-accent" />
                     <button type="button" aria-label="One day later" title="One day later" onClick={() => handleDayChange(1)} className="chart-step hover:bg-gray-700 rounded text-gray-400 hover:text-white"><Plus size={14} /></button>
                   </div>
                   <button type="button" aria-label="Reset days passed to 0" title="Reset days passed to 0" onClick={() => setSimulatedDays(0)} className="chart-step ml-1 rounded text-gray-500 hover:text-white transition-colors"><RotateCcw size={12} /></button>
                 </div>
-                <div className="flex items-center gap-4 bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700 shadow-inner">
-                  <div className="flex items-center gap-2 text-xs text-blue-400 font-bold uppercase tracking-wider min-w-[80px]">
+                <div className="flex items-center gap-2 sm:gap-4 max-w-full bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700 shadow-inner">
+                  <div className="flex items-center gap-2 text-xs text-blue-400 font-bold uppercase tracking-wider min-w-[64px] sm:min-w-[80px]">
                     <Activity size={14} /><span>IV {ivAdjustment >= 0 ? '+' : ''}{ivAdjustment}%</span>
                   </div>
                   <div className="h-4 w-px bg-gray-700 mx-1"></div>
                   <div className="flex items-center gap-2">
                     <button type="button" aria-label="Lower IV by 1 point" title="Lower IV by 1 point" onClick={() => handleIvChange(-1)} className="chart-step hover:bg-gray-700 rounded text-gray-400 hover:text-white"><Minus size={14} /></button>
-                    <input aria-label="IV shift in percentage points" type="range" min="-50" max="50" value={ivAdjustment} onChange={(e) => setIvAdjustment(Number(e.target.value))} className="w-20 md:w-32 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                    <input aria-label="IV shift in percentage points" type="range" min="-50" max="50" value={ivAdjustment} onChange={(e) => setIvAdjustment(Number(e.target.value))} className="w-16 sm:w-20 md:w-32 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500" />
                     <button type="button" aria-label="Raise IV by 1 point" title="Raise IV by 1 point" onClick={() => handleIvChange(1)} className="chart-step hover:bg-gray-700 rounded text-gray-400 hover:text-white"><Plus size={14} /></button>
                   </div>
                   <button type="button" aria-label="Reset IV shift to 0" title="Reset IV shift to 0" onClick={() => setIvAdjustment(0)} className="chart-step ml-1 rounded text-gray-500 hover:text-white transition-colors"><RotateCcw size={12} /></button>
