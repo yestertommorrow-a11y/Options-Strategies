@@ -1789,20 +1789,23 @@
       const StrategyGreeks = ({ legs, stockPrice }) => {
         const greeks = useMemo(() => getStrategyGreeks(legs, stockPrice), [legs, stockPrice]);
         const fmt = (v) => (Math.abs(v) < 0.01 && v !== 0) ? v.toFixed(4) : v.toFixed(2);
-        const GreekCard = ({ label, value, icon: Icon, colorClass, tooltip }) => (
+        // AR22: position totals (100 shares per contract); the unit line is visible because the
+        // title tooltip cannot be read on touch screens.
+        const GreekCard = ({ label, value, icon: Icon, colorClass, tooltip, unit }) => (
           <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700 flex flex-col justify-between h-full relative group cursor-help" title={tooltip}>
             <div className="flex items-center gap-2 mb-2 text-gray-400 text-xs font-bold uppercase tracking-wider">
               <Icon size={14} /><span>{label}</span>
             </div>
             <div className={`text-2xl font-mono font-bold ${colorClass}`}>{value > 0 ? '+' : ''}{fmt(value)}</div>
+            <div className="text-[11px] text-gray-400 mt-1">{unit}</div>
           </div>
         );
         return (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <GreekCard label="Delta" value={greeks.delta} icon={TrendingUp} colorClass="text-blue-400" tooltip="Rate of change of value w.r.t. underlying price. +Delta benefits from price rise." />
-            <GreekCard label="Gamma" value={greeks.gamma} icon={Activity} colorClass="text-purple-400" tooltip="Rate of change of Delta. +Gamma means Delta accelerates as price rises." />
-            <GreekCard label="Theta" value={greeks.theta} icon={Hourglass} colorClass={greeks.theta >= 0 ? 'text-green-400' : 'text-tasty-danger'} tooltip="Time decay per day. +Theta benefits from time passing." />
-            <GreekCard label="Vega" value={greeks.vega} icon={Sigma} colorClass="text-yellow-400" tooltip="Sensitivity to 1% IV change. +Vega benefits from IV increase." />
+            <GreekCard label="Delta" value={greeks.delta} icon={TrendingUp} colorClass="text-blue-400" unit="share-equivalent ($ per $1 move)" tooltip="Rate of change of value w.r.t. underlying price. +Delta benefits from price rise." />
+            <GreekCard label="Gamma" value={greeks.gamma} icon={Activity} colorClass="text-purple-400" unit="delta change per $1 move" tooltip="Rate of change of Delta. +Gamma means Delta accelerates as price rises." />
+            <GreekCard label="Theta" value={greeks.theta} icon={Hourglass} colorClass={greeks.theta >= 0 ? 'text-green-400' : 'text-tasty-danger'} unit="$ per day" tooltip="Time decay per day. +Theta benefits from time passing." />
+            <GreekCard label="Vega" value={greeks.vega} icon={Sigma} colorClass="text-yellow-400" unit="$ per 1 IV point" tooltip="Sensitivity to 1% IV change. +Vega benefits from IV increase." />
           </div>
         );
       };

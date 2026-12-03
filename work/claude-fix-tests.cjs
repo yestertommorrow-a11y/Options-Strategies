@@ -579,6 +579,14 @@ test('AR21 Ctrl/Cmd+Z undoes a leg edit outside fields and dialogs',()=>{
   assert(!press({ctrlKey:true},true),'inside a field the browser undo applies');assert(!press({ctrlKey:true,shiftKey:true}));assert(!press({key:'z'}));assert(!press({ctrlKey:true,key:'y'}));assert.equal(undone,2);
   assert(html.includes('aria-keyshortcuts="Control+Z Meta+Z"'));});
 
+test('AR22 Greek unit labels are true: theta = $/day, vega = $/IV point, delta = $/$1 for the position',()=>{
+  const ctx=baseContext();const api=vm.runInContext('({getStrategyGreeks,calculateLegProfit})',ctx);
+  const leg={id:'a',type:'Call',action:'Buy',strike:105,expiry:30,iv:25,price:2,contracts:2,model:{rate:.05,dividend:0}};
+  const g=api.getStrategyGreeks([leg],100);const pl=(S,days=0,ivs=0)=>api.calculateLegProfit(leg,S,days,ivs);
+  const theta=pl(100,1)-pl(100,0),vega=pl(100,0,1)-pl(100,0,0),delta=(pl(100.01)-pl(99.99))/.02;
+  assert(Math.abs(g.theta-theta)<Math.abs(theta)*.03+.05,`theta ${g.theta} vs ${theta}`);assert(Math.abs(g.vega-vega)<Math.abs(vega)*.03+.05,`vega ${g.vega} vs ${vega}`);assert(Math.abs(g.delta-delta)<.5,`delta ${g.delta} vs ${delta}`);
+  for(const u of ['unit="share-equivalent ($ per $1 move)"','unit="delta change per $1 move"','unit="$ per day"','unit="$ per 1 IV point"'])assert(html.includes(u),u);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
