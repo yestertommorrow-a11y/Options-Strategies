@@ -711,6 +711,13 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         on every slider or leg change; removed. Price, source and data errors are now announced
         once through a visually hidden status line (errors were only a tiny red "data error",
         hidden on phones, plus an unannounced box).
+   AR20 (no code) A 390px headless-Edge capture looked cropped; Edge enforces a ~500px minimum
+        window, so it is a capture artifact. The pane's 375px emulation shows no overflow.
+   AR21 Ctrl+Z / Cmd+Z undoes a leg edit outside text fields and dialogs (those keep native
+        text undo); the button advertises it with aria-keyshortcuts.
+   AR22 Greek tiles show units on screen ("$ per day", "$ per 1 IV point", ...) instead of only
+        in a hover title. A new check confirms the units against finite differences of the
+        position P/L (theta over one day, vega over one IV point, delta over $0.02).
    Observed, not changed: on one load the Yahoo quote did arrive through a relay; the CBOE chain
    still did not. Direct CORS attempts still log console errors by design (direct first, so no
    relay sees the ticker if CORS ever opens). results.tsv (untracked) has one row per experiment.
