@@ -546,6 +546,10 @@ test('AR11 payoff chart range follows the strategy (strikes, 2-sigma move), clam
   assert.equal(r([{type:'Stock',strike:0,expiry:0,iv:0,price:450,contracts:1}],450),0.25,'stock only');assert.equal(r([],450),0.25);assert.equal(r([L(450)],0),0.25);
   assert(html.includes('generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot))'));});
 
+test('AR12 payoff header wraps as a row instead of squeezing the title and toggle into columns',()=>{
+  assert(html.includes('<div className="flex flex-wrap justify-between items-center gap-2">\n                <h3 className="text-gray-400 text-sm font-mono uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">'));
+  assert(html.includes('<label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
