@@ -707,6 +707,10 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         in-page WCAG AA contrast audit (all visible text) went from 16 failing runs to 0.
    AR18 Theme loss red #ff4a4a -> #ff5c5c (4.33:1 -> ~4.75:1 for 12px headings); the Charter
         panel and dialog audits also show 0 failures.
+   AR19 The whole Scenario Lab section was aria-live, so screen readers re-read the full table
+        on every slider or leg change; removed. Price, source and data errors are now announced
+        once through a visually hidden status line (errors were only a tiny red "data error",
+        hidden on phones, plus an unannounced box).
    Observed, not changed: on one load the Yahoo quote did arrive through a relay; the CBOE chain
    still did not. Direct CORS attempts still log console errors by design (direct first, so no
    relay sees the ticker if CORS ever opens). results.tsv (untracked) has one row per experiment.
