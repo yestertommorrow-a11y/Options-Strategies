@@ -668,6 +668,39 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
      - browsers other than the Chromium-based pane;
      - a physical phone (mobile checks used 375px emulation).
 
+   AUTORESEARCH ROUND (2026-12-03, branch autoresearch/dec3; Karpathy-style keep/discard loop):
+   Gate per experiment: every existing check still passes, plus a new AR check that proves the
+   change; browser-visible changes were also checked in the pane (desktop and 375px emulation).
+   Node.js was no longer installed on this PC; checks ran on VS Code's bundled Node
+   (ELECTRON_RUN_AS_NODE=1, v24.22.1). Each kept experiment is one commit.
+   AR1  Chart y-axis: round 1/2/2.5/5 x 10^n ticks that always include $0 (was $1119.80,
+        $175.90 ...); compact axis money; close breakeven labels alternate rows (no overlap).
+   AR2  Chart time/IV +/- and reset buttons: accessible names, type=button, 28px targets
+        (were unnamed, 12-22px).
+   AR3  Strategy template select gets a real <label>; banner Charter and Duplicate leg 28px tall.
+        No button/select/link under 24px remains at 375px.
+   AR4  (L5) Trade comparison: common IV starts at the builder's current IV, not a fixed 20%;
+        "Use each leg's own IV" option (comparisonRows already supported it).
+   AR5  Trade comparison notes when spot moved >0.5% since A was captured. Found when a live
+        quote arrived via a relay mid-test and moved spot from $450 to $739 silently.
+   AR6  window.prompt/confirm replaced by an in-page dialog (manual price, save name, delete).
+        Embedded/sandboxed views block native dialogs, so those buttons did nothing there.
+        Manual price also accepts "$480.25" and "1,234.5".
+   AR7  17 hand-built "$" + toFixed(2) amounts now use formatCurrency ($1,234.50, not $1234.50).
+   AR8  alert() inside App opens the same dialog in OK-only mode (e.g. "Import rejected ...").
+   AR9  useModal for the Charter panel, the price-verification modal (Escape = reject) and the
+        dialog: dialog role, focus moves in, Tab wraps, Escape closes, focus returns to the
+        opener. Charter close button named. Verified with real Tab x25 / Escape key presses.
+   AR10 Chart time/IV pills fit a 375px phone (they were 346px in a 311px box; resets clipped).
+   AR11 Payoff chart x-range follows the strategy (furthest strike x1.6 or a 2-sigma move,
+        +4%, clamped 10-50%) instead of a fixed +/-50%; the demo condor at $450 now spans
+        $360-$540 rather than $225-$675.
+   AR12 Payoff header wraps as a row on phones instead of 3-line squeezed columns.
+   AR13 Recharts width(-1)/height(-1) console warning removed (initialDimension).
+   Observed, not changed: on one load the Yahoo quote did arrive through a relay; the CBOE chain
+   still did not. Direct CORS attempts still log console errors by design (direct first, so no
+   relay sees the ticker if CORS ever opens). results.tsv (untracked) has one row per experiment.
+
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
 ======================================================================

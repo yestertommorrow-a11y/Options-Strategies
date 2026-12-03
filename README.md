@@ -53,8 +53,10 @@ curl -L -o work/babel.min.cjs https://unpkg.com/@babel/standalone@7.26.0/babel.m
 node run-review-checks.cjs
 ```
 
-The runner compiles the React source, does a mocked render and runs 141 logic checks
-(regression, scenario, priority and review-fix suites). Browser behaviour is not covered by these
+The runner compiles the React source, does a mocked render and runs over 150 logic checks
+(regression, scenario, priority and review-fix suites). Without a separate Node.js install, VS Code's
+bundled runtime works too: in PowerShell, `$env:ELECTRON_RUN_AS_NODE=1` and then run
+`& "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" run-review-checks.cjs`. Browser behaviour is not covered by these
 checks; see the review notes for what was verified in a browser.
 
 ## Review notes
