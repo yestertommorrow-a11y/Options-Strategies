@@ -1372,6 +1372,14 @@
       // L5: the common IV starts at the builder's current IV (not a fixed 20%), and can be switched
       // off so each leg keeps its own IV, matching what the payoff chart shows for B.
       const initialComparisonIv = currentIv => Number.isFinite(currentIv) && currentIv > 0 && currentIv <= 500 ? Math.round(currentIv * 10) / 10 : 20;
+      // A is captured at one spot but valued at the current spot. Say so when a quote refresh or a
+      // manual price has moved spot by more than 0.5% since capture.
+      const spotDriftNote = (capturedSpot, spot) => {
+        if (!(capturedSpot > 0) || !(spot > 0)) return null;
+        const drift = spot / capturedSpot - 1;
+        if (Math.abs(drift) <= 0.005) return null;
+        return `A was captured with spot at ${formatCurrency(capturedSpot)}; spot is now ${formatCurrency(spot)} (${drift > 0 ? '+' : ''}${(drift * 100).toFixed(1)}%). Both A and B are valued at the current spot.`;
+      };
       const TradeComparison = ({legs,spot,symbol,snapshot,onCapture,model,currentIv}) => {
         const [days,setDays]=useState(0),[shift,setShift]=useState(0),[absoluteIv,setAbsoluteIv]=useState(()=>initialComparisonIv(currentIv)),[ownIv,setOwnIv]=useState(false);
         const expiries=[...legs,...(snapshot?.legs||[])].filter(l=>l.type!==OptionType.Stock).map(l=>l.expiry);
@@ -1383,6 +1391,7 @@
           <button className="mt-3 px-3 py-2 rounded-lg bg-violet-700 disabled:opacity-40" disabled={!legs.length} onClick={onCapture}>Capture current strategy as A</button>
           <p className="text-xs text-gray-400 mt-3">Capture A, then edit the builder to create B. Both use current spot, the shared rates and costs, the same elapsed days and IV shift, and either one common option IV (starts at the current IV) or each leg's own IV. Existing entry premiums remain fixed. Comparison stops at the earliest expiry in either strategy.</p>
           {snapshot && !compatible && <p className="text-amber-300 mt-3">A uses {snapshot.symbol}; capture a strategy for {symbol} to compare.</p>}
+          {compatible && spotDriftNote(snapshot.spot, spot) && <p role="status" className="text-amber-300 text-sm mt-3">{spotDriftNote(snapshot.spot, spot)}</p>}
           {compatible && <><div className="flex flex-wrap gap-4 my-4 text-sm"><label>Days passed <NumberField aria-label="Comparison days" invalidHint={`Enter 0 to ${horizon}`} value={effectiveDays} onCommit={v=>{const n=Number(v);if(n<0||n>horizon)return false;setDays(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label><label className="flex items-center gap-2"><input type="checkbox" checked={ownIv} onChange={e=>setOwnIv(e.target.checked)}/>Use each leg's own IV</label>{!ownIv && <label>Common option IV % <NumberField aria-label="Comparison common IV" invalidHint="Enter 0 to 500" value={absoluteIv} onCommit={v=>{const n=Number(v);if(n<0||n>500)return false;setAbsoluteIv(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label>}<label>IV shift (points) <NumberField aria-label="Comparison IV shift" invalidHint="Enter -50 to 50" value={shift} onCommit={v=>{const n=Number(v);if(n<-50||n>50)return false;setShift(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label></div>
           <div className="lab-grid"><table><thead><tr><th>Spot move</th><th>A · captured</th><th>B · builder</th><th>B minus A</th></tr></thead><tbody>{rows.map(r=><tr key={r.move}><th>{r.move>0?'+':''}{r.move*100}%</th>{[r.a,r.b,r.b-r.a].map((v,i)=><td key={i} style={{background:v>=0?'#164e48':'#53283d',color:v>=0?'#baf9e8':'#ffd4dd'}}>{signedCurrency(v)}</td>)}</tr>)}</tbody></table></div></>}
         </section>;
@@ -2715,7 +2724,7 @@
                 <ChartViz legs={legs} stockPrice={currentPrice} />
                 <StrategyGreeks legs={legs} stockPrice={currentPrice} />
                 <ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} />
-                <TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,legs:JSON.parse(JSON.stringify(legs))})}/>
+                <TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/>
                 <p className="text-xs text-gray-400">Probability analysis is intentionally unavailable pending independent validation of distribution assumptions and calendar behavior.</p>
 
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">

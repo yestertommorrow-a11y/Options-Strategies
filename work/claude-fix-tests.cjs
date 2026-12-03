@@ -473,6 +473,12 @@ test('AR4 (L5) comparison IV starts at the current IV and can use each leg\'s ow
   const own=api.comparisonRows([leg(20)],[leg(40)],100,0,0,{rate:.05,dividend:0},null),common=api.comparisonRows([leg(20)],[leg(40)],100,0,0,{rate:.05,dividend:0},30);
   assert(Math.abs(common[1].a-common[1].b)<1e-9,'common IV makes identical legs equal');assert(own[1].b>own[1].a+1,'own IV keeps the higher-IV leg worth more');});
 
+test('AR5 comparison says when spot moved since A was captured',()=>{
+  const ctx=baseContext();ctx.Intl=Intl;vm.runInContext(slice('      const formatCurrency','      /* ====')+slice('      // A is captured at one spot','      const TradeComparison')+';globalThis.sd=spotDriftNote;',ctx);const f=ctx.sd;
+  assert.equal(f(450,450),null);assert.equal(f(450,452),null);assert.equal(f(undefined,739),null,'old snapshots without spot stay silent');assert.equal(f(450,0),null);
+  const n=f(450,739.21);assert(/\$450\.00/.test(n)&&/\$739\.21/.test(n)&&/\+64\.3%/.test(n),n);assert(/-10\.0%/.test(f(500,450)));
+  assert(html.includes('setCompareSnapshot({symbol,spot:currentPrice,legs:'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
