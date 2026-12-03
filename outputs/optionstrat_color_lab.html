@@ -1381,6 +1381,37 @@
         </section>;
       };
       const LEG_COLORS = ['#67e8f9','#c4b5fd','#f9a8d4','#fdba74','#a3e635','#93c5fd'];
+      // Y-axis ticks on a 1/2/2.5/5 x 10^n step that always include $0, so the axis reads in
+      // round numbers instead of evenly spaced odd values such as $175.90.
+      const niceTicks = (min, max, target = 8) => {
+        let lo = Math.min(0, Number.isFinite(min) ? min : 0), hi = Math.max(0, Number.isFinite(max) ? max : 0);
+        if (hi - lo < 1e-9) hi = lo + 1;
+        const raw = (hi - lo) / Math.max(1, target - 1), mag = 10 ** Math.floor(Math.log10(raw));
+        const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw * 0.999);
+        const start = Math.floor(lo / step + 1e-9) * step, end = Math.ceil(hi / step - 1e-9) * step;
+        const ticks = [];
+        for (let v = start; v <= end + step / 2; v += step) ticks.push(Math.round(v / step) * step || 0);
+        return ticks;
+      };
+      // Compact axis money: $1,250 / -$2.5k / $1.2M, never more than two decimals.
+      const axisCurrency = v => {
+        const a = Math.abs(v), sign = v < 0 ? '-' : '';
+        if (a >= 1e6) return `${sign}$${+(a / 1e6).toFixed(2)}M`;
+        if (a >= 1e4) return `${sign}$${+(a / 1e3).toFixed(1)}k`;
+        return `${sign}$${a.toLocaleString('en-US', { maximumFractionDigits: a < 10 ? 2 : 0 })}`;
+      };
+      // Breakeven labels sit at the top of the plot; when two lines are closer than the label
+      // width, alternate rows so the text never overlaps.
+      const breakevenLabelRows = (values, domainMin, domainMax, plotWidthPx = 600, labelPx = 62) => {
+        const span = Math.max(1e-9, domainMax - domainMin);
+        let lastX = -Infinity, row = 0;
+        return values.map(v => {
+          const x = (v - domainMin) / span * plotWidthPx;
+          row = x - lastX < labelPx ? 1 - row : 0;
+          lastX = x;
+          return row;
+        });
+      };
       const buildScenarioMatrix = (legs, spot) => {
         const options = legs.filter(l => l.type !== OptionType.Stock);
         const horizon = options.length ? Math.min(...options.map(l => l.expiry)) : 0;
@@ -1497,8 +1528,18 @@
         const legValues = showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : [];
         const minPL = Math.min(0,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
         const maxPL = Math.max(1,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
-        const yDomainMin = minPL < 0 ? minPL * 1.1 : minPL * 0.9;
-        const yDomainMax = maxPL > 0 ? maxPL * 1.1 : maxPL * 0.9;
+        const yTicks = niceTicks(minPL, maxPL);
+        const plotRef = useRef(null);
+        const [plotWidth, setPlotWidth] = useState(600);
+        useEffect(() => {
+          const el = plotRef.current;
+          if (!el || typeof ResizeObserver === 'undefined') return;
+          const ro = new ResizeObserver(([e]) => setPlotWidth(Math.max(200, e.contentRect.width - 110)));
+          ro.observe(el);
+          return () => ro.disconnect();
+        }, [isFullScreen]);
+        const shownBreakevens = chartMetrics.breakevens.filter(b => b >= stockPrice*.5 && b <= stockPrice*1.5).sort((a,b)=>a-b);
+        const beRows = data.length ? breakevenLabelRows(shownBreakevens, data[0].price, data[data.length-1].price, plotWidth) : [];
 
         const handleDayChange = (delta) => setSimulatedDays((p) => Math.max(0, Math.min(p + delta, maxExpiry)));
         const handleIvChange = (delta) => setIvAdjustment((p) => Math.max(-50, Math.min(p + delta, 50)));
@@ -1576,7 +1617,7 @@
               </div>
             </div>
             <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'h-[calc(100vh-180px)]' : 'h-[400px]'}`}
-              onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+              ref={plotRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
               {isDragging && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
                   <div className="bg-black/80 backdrop-blur-md text-white px-6 py-3 rounded-full border border-tasty-accent/30 shadow-2xl flex items-center gap-6">
@@ -1599,12 +1640,12 @@
                   <Area type="linear" dataKey="lossFill" baseValue={0} fill="#f43f5e" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   {showLegs && legs.map((leg,i)=><Line key={leg.id} type="linear" dataKey={`leg${i}`} name={`Leg ${i+1}: ${leg.action} ${leg.type}`} stroke={LEG_COLORS[i%LEG_COLORS.length]} strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={false}/>)}
                   <XAxis dataKey="price" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} domain={['auto', 'auto']} type="number" tickFormatter={(v) => `$${v}`} />
-                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={(v) => `$${Number(v).toFixed(2)}`} domain={[yDomainMin, yDomainMax]} />
+                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={axisCurrency} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
                   {!isDragging && (
                     <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }}
                       formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: $${label}`} />
                   )}
-                  {chartMetrics.breakevens.filter(b => b >= stockPrice*.5 && b <= stockPrice*1.5).map(b => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE $${b.toFixed(2)}`, fill:'#93c5fd', fontSize:10}} />)}
+                  {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE $${b.toFixed(2)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} animationDuration={300} />

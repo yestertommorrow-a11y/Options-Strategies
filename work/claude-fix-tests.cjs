@@ -440,6 +440,20 @@ test('F7 AppErrorBoundary passes children through, then shows the fallback with 
   const btn=find(out,n=>n.type==='button');assert(btn&&text(btn)==='Reload');btn.props.onClick();assert.equal(reloaded,1);
   b.state=ctx.B.getDerivedStateFromError('plain string thrown');assert(text(b.render()).includes('plain string thrown'));});
 
+// ---- AR1 chart axis and breakeven labels (autoresearch) ----
+const chartApi=()=>{const ctx=baseContext();vm.runInContext(slice('      const LEG_COLORS','      const buildScenarioMatrix')+';globalThis.ch={niceTicks,axisCurrency,breakevenLabelRows};',ctx);return ctx.ch;};
+test('AR1 y-axis ticks are round, evenly stepped, include $0 and cover the data',()=>{const {niceTicks:n}=chartApi();
+  for(const [lo,hi] of [[-2431,1018],[-500,0],[0,350],[-0.4,0.3],[-125000,48000],[0,0],[-3,-1]]){const t=[...n(lo,hi)];
+    assert(t.includes(0),`0 missing for ${lo},${hi}: ${t}`);assert(t[0]<=Math.min(lo,0)+1e-9&&t[t.length-1]>=Math.max(hi,0)-1e-9,`range ${t}`);
+    const step=t[1]-t[0];assert(t.every((v,i)=>!i||Math.abs(v-t[i-1]-step)<step*1e-6),`uneven ${t}`);
+    const m=step/10**Math.floor(Math.log10(step));assert([1,2,2.5,5,10].some(k=>Math.abs(m-k)<1e-6),`odd step ${step}`);assert(t.length>=2&&t.length<=12,`count ${t.length}`);}
+  assert.deepEqual([...n(-2431,1018)],[-2500,-2000,-1500,-1000,-500,0,500,1000,1500]);});
+test('AR1 axis money labels are compact',()=>{const {axisCurrency:f}=chartApi();
+  assert.equal(f(0),'$0');assert.equal(f(1500),'$1,500');assert.equal(f(-2500),'-$2,500');assert.equal(f(25000),'$25k');assert.equal(f(-125000),'-$125k');assert.equal(f(2500000),'$2.5M');assert.equal(f(0.5),'$0.5');});
+test('AR1 close breakeven labels alternate rows; far ones stay on the top row',()=>{const {breakevenLabelRows:r}=chartApi();
+  assert.deepEqual([...r([645,734],345,1035,300)],[0,1]);assert.deepEqual([...r([645,734],345,1035,1200)],[0,0]);assert.deepEqual([...r([100,101,102],0,200,600)],[0,1,0]);assert.deepEqual([...r([],0,1)],[]);
+  assert(html.includes('ticks={yTicks}')&&html.includes("position:'insideTop', offset: 6 + beRows[i]*14"),'chart must use the helpers');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
