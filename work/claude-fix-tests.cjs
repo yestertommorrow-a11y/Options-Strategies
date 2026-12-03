@@ -454,6 +454,12 @@ test('AR1 close breakeven labels alternate rows; far ones stay on the top row',(
   assert.deepEqual([...r([645,734],345,1035,300)],[0,1]);assert.deepEqual([...r([645,734],345,1035,1200)],[0,0]);assert.deepEqual([...r([100,101,102],0,200,600)],[0,1,0]);assert.deepEqual([...r([],0,1)],[]);
   assert(html.includes('ticks={yTicks}')&&html.includes("position:'insideTop', offset: 6 + beRows[i]*14"),'chart must use the helpers');});
 
+test('AR2 chart time/IV step and reset buttons are named, type=button and use the 28px tap class',()=>{
+  const chart=slice('                  <div className="flex items-center gap-2 text-xs text-tasty-accent font-bold','            <div className={`w-full relative group');
+  const buttons=chart.match(/<button[\s\S]*?<\/button>/g)||[];assert.equal(buttons.length,6,'six step/reset buttons');
+  for(const b of buttons){assert(/type="button"/.test(b),b);assert(/aria-label="[^"]+"/.test(b),b);assert(/className="chart-step /.test(b),b);}
+  assert(/\.chart-step \{[^}]*min-width: 28px; min-height: 28px;/.test(html));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
