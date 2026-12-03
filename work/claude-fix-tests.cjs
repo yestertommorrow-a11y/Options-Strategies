@@ -550,6 +550,11 @@ test('AR12 payoff header wraps as a row instead of squeezing the title and toggl
   assert(html.includes('<div className="flex flex-wrap justify-between items-center gap-2">\n                <h3 className="text-gray-400 text-sm font-mono uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">'));
   assert(html.includes('<label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs}'));});
 
+test('AR15 payoff lines are not animated, so they never lag behind the unanimated P/L fills',()=>{
+  const chart=slice('                <ComposedChart data={data}','                </ComposedChart>');
+  const series=chart.match(/<(Line|Area) [^\n]*\/>/g)||[];assert(series.length>=4,'series found');
+  for(const s of series)assert(/isAnimationActive=\{false\}/.test(s),'animated series: '+s.slice(0,80));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
