@@ -102,6 +102,7 @@
       /* Chart time / IV steppers: at least 28px tap targets (WCAG 2.5.8 asks for 24px). */
       .chart-step { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; }
       .chart-step:focus-visible { outline: 2px solid #00d09c; outline-offset: 1px; }
+      .tap-28 { min-height: 28px; display: inline-flex; align-items: center; }
     </style>
 
     <!--
@@ -952,7 +953,7 @@
             </div>
             <button
               onClick={onOpen}
-              className="text-[10px] font-bold uppercase tracking-widest text-yellow-400 hover:text-yellow-200 flex items-center gap-1 whitespace-nowrap"
+              className="tap-28 text-[10px] font-bold uppercase tracking-widest text-yellow-400 hover:text-yellow-200 flex items-center gap-1 whitespace-nowrap"
             >
               <BookOpen size={12} /> Charter
             </button>
@@ -1834,7 +1835,7 @@
                 const off = isStock ? ' opacity-30 cursor-not-allowed' : '';
                 return (
                   <div key={leg.id} className="leg-row bg-tasty-dark p-3 rounded border border-gray-800 hover:border-gray-600 transition-colors">
-                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="text-violet-300">Duplicate leg</button></div>
+                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button></div>
                     <label className="leg-field">
                       <span className="leg-label" title="Buy or sell">Action</span>
                       <select aria-label={`Leg ${legIndex + 1} action`} value={leg.action} onChange={(e) => updateLeg(leg.id, 'action', e.target.value)} className={`w-full bg-gray-900 border border-gray-700 rounded px-2 py-2 text-sm font-bold leg-input ${leg.action === ActionType.Buy ? 'text-tasty-accent' : 'text-tasty-danger'}`}>
@@ -2644,8 +2645,8 @@
             <main className="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-5 space-y-6">
                 <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
-                  <label className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 block">Strategy Template</label>
-                  <select value={strategyType} onChange={(e) => applyStrategy(e.target.value, currentPrice, iv)}
+                  <label htmlFor="strategy-template" className="text-gray-400 text-xs font-bold uppercase tracking-wider mb-2 block">Strategy Template</label>
+                  <select id="strategy-template" value={strategyType} onChange={(e) => applyStrategy(e.target.value, currentPrice, iv)}
                     className="w-full bg-gray-900 border border-gray-600 text-white rounded p-3 focus:border-tasty-accent outline-none">
                     {Object.values(StrategyTemplate).map((t) => (
                       <option key={t} value={t}>{t}</option>

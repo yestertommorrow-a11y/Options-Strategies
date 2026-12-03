@@ -460,6 +460,11 @@ test('AR2 chart time/IV step and reset buttons are named, type=button and use th
   for(const b of buttons){assert(/type="button"/.test(b),b);assert(/aria-label="[^"]+"/.test(b),b);assert(/className="chart-step /.test(b),b);}
   assert(/\.chart-step \{[^}]*min-width: 28px; min-height: 28px;/.test(html));});
 
+test('AR3 strategy template select has a real label; banner Charter and Duplicate leg get 28px targets',()=>{
+  assert(html.includes('<label htmlFor="strategy-template"')&&html.includes('<select id="strategy-template"'));
+  assert(/className="tap-28 [^"]*">Duplicate leg<\/button>/.test(html));assert(/className="tap-28 text-\[10px\][^"]*"\s*>\s*<BookOpen size=\{12\} \/> Charter/.test(html));
+  assert(/\.tap-28 \{ min-height: 28px;/.test(html));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
