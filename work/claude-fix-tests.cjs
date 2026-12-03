@@ -465,6 +465,14 @@ test('AR3 strategy template select has a real label; banner Charter and Duplicat
   assert(/className="tap-28 [^"]*">Duplicate leg<\/button>/.test(html));assert(/className="tap-28 text-\[10px\][^"]*"\s*>\s*<BookOpen size=\{12\} \/> Charter/.test(html));
   assert(/\.tap-28 \{ min-height: 28px;/.test(html));});
 
+test('AR4 (L5) comparison IV starts at the current IV and can use each leg\'s own IV',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const comparisonRows','      const TradeComparison')+';globalThis.ic=initialComparisonIv;globalThis.cr=comparisonRows;',ctx);const f=ctx.ic;
+  assert.equal(f(31.27),31.3);assert.equal(f(20),20);for(const bad of [undefined,null,NaN,0,-5,900,Infinity])assert.equal(f(bad),20,String(bad));
+  assert(html.includes('ownIv?null:absoluteIv')&&html.includes("Use each leg's own IV")&&html.includes('currentIv={iv}'));
+  const api={comparisonRows:ctx.cr};const leg=(iv)=>({id:'a',type:'Call',action:'Buy',strike:100,expiry:30,iv,price:3,contracts:1});
+  const own=api.comparisonRows([leg(20)],[leg(40)],100,0,0,{rate:.05,dividend:0},null),common=api.comparisonRows([leg(20)],[leg(40)],100,0,0,{rate:.05,dividend:0},30);
+  assert(Math.abs(common[1].a-common[1].b)<1e-9,'common IV makes identical legs equal');assert(own[1].b>own[1].a+1,'own IV keeps the higher-IV leg worth more');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
