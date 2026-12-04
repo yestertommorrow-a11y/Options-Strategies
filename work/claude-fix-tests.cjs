@@ -793,6 +793,12 @@ test('AR44 roll expiries: every option leg moves by whole days, repriced; stock 
   assert.equal(ctx.re.canShiftExpiry(legs,-7),true);assert.equal(ctx.re.canShiftExpiry([{...legs[0],expiry:5}],-7),false,'cannot roll into the past');assert.equal(ctx.re.canShiftExpiry([legs[1]],7),false,'stock only');
   assert(html.includes('onClick={() => setLegs(shiftExpiries(legs, 7, stockPrice, model))}'));});
 
+test('AR45 return on risk: max profit over max loss, hidden when unlimited or riskless',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR45: max profit as a percentage','      const StrategySummary')+';globalThis.rr=returnOnRisk;',ctx);
+  const r=ctx.rr({maxProfit:664,maxLoss:-1586});assert(Math.abs(r.pct-41.866)<1e-2);assert.equal(r.atRisk,1586);
+  assert.equal(ctx.rr({maxProfit:'Unlimited',maxLoss:-500}),null);assert.equal(ctx.rr({maxProfit:500,maxLoss:'Unlimited'}),null);assert.equal(ctx.rr({maxProfit:500,maxLoss:0}),null);
+  assert(html.includes('data-testid="return-on-risk"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

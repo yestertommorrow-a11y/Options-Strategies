@@ -1325,6 +1325,12 @@
         const pct = (breakeven / spot - 1) * 100;
         return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`;
       };
+      // AR45: max profit as a percentage of the capital at risk (the max loss). Null when either side is
+      // unlimited or nothing is at risk.
+      const returnOnRisk = metrics => {
+        if (typeof metrics.maxProfit !== 'number' || typeof metrics.maxLoss !== 'number' || !(metrics.maxLoss < -0.005)) return null;
+        return { pct: metrics.maxProfit / -metrics.maxLoss * 100, atRisk: -metrics.maxLoss };
+      };
       const StrategySummary = ({ legs, spot }) => {
         const metrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
         const getRiskReward = () => {
@@ -1365,6 +1371,7 @@
                 <AlertCircle size={14} className="text-blue-400" /> Risk / Reward
               </div>
               <div className="text-xl font-mono font-bold text-white">{getRiskReward()}</div>
+              {returnOnRisk(metrics) && <div className="text-xs text-gray-400 mt-1" data-testid="return-on-risk">Max return {returnOnRisk(metrics).pct.toFixed(1)}% on {formatCurrency(returnOnRisk(metrics).atRisk)} at risk</div>}
             </div>
           </div>
         );
