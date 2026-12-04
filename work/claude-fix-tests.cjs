@@ -1126,6 +1126,16 @@ test('AR87 copy summary adds the net debit / credit line after the legs when sup
   assert.equal(ctx.st(base).split('\n').length,5,'unchanged without net');
   const lines=ctx.st({...base,net:200}).split('\n');assert.equal(lines[2],'Net credit $200.00 received at entry (before costs)');assert(lines[3].startsWith('Max profit'));});
 
+test('AR88 round-trip costs match what the P/L curve deducts',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR88: modeled round-trip costs','      // AR45: max profit')+';globalThis.rt=roundTripCosts;',ctx);
+  const model={rate:.05,dividend:0,commission:0.65,stockCommission:0.005,slippage:0.02};
+  const legs=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:2,model},{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1,model}];
+  const lp=vm.runInContext('calculateLegProfit',ctx);
+  const zeroCost=legs.map(l=>({...l,model:{...model,commission:0,stockCommission:0,slippage:0}}));
+  const deducted=legs.reduce((s,l,i)=>s+lp(zeroCost[i],105,0,0)-lp(l,105,0,0),0);
+  assert(Math.abs(ctx.rt(legs)-deducted)<1e-9);assert(Math.abs(ctx.rt(legs)-(2*2*(0.65+2)+2*1*(0.5+2)))<1e-9);
+  assert.equal(ctx.rt([{...legs[0],model:{}}]),0);assert(html.includes('data-testid="round-trip-costs"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
