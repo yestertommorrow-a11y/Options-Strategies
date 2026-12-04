@@ -828,6 +828,9 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         or below intrinsic value, are listed as possible typos or stale quotes.
    AR78 Payoff chart: Reset view button and the 0 key (today, IV unchanged, auto range,
         overlays off); disabled when the view is already at its start.
+   AR79 Header: quote age next to the price ("4 min old"; amber after 20 minutes; refreshed
+        every 30 s). Unit-checked; not seen with a live quote because the free feeds were
+        blocked in the test browser during this round (the badge is hidden without a quote).
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
