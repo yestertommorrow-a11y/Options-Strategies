@@ -698,7 +698,7 @@ test('AR33 keyboard shortcuts: / ? L C S map to actions; ignored while typing, i
   assert.equal(f({key:'c',target:field}),null,'typing a c into a field');assert.equal(f({key:'s',ctrlKey:true,target:body}),null,'Ctrl+S left to the browser');
   assert.equal(f({key:'S',shiftKey:true,target:body}),null);assert.equal(f({key:'x',target:body}),null);
   for(const [,id] of [[0,'legs-section'],[0,'chart-section'],[0,'scenario-section']])assert(html.includes(`id="${id}"`),id);
-  assert.equal(ctx.sc.SHORTCUTS.length,9);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
+  assert.equal(ctx.sc.SHORTCUTS.length,10);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
 
 test('AR34 provenance and pricing panels collapse on small screens with a one-line gist; warnings stay visible',()=>{
   const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR34: on phones','      const MobileDock')+';globalThis.pn={startPanelsOpen,pricingGist};',ctx);
@@ -1063,6 +1063,12 @@ test('AR77 price check: far-from-model and below-intrinsic entries flagged; fair
   const below=ctx.pc([L({type:'Put',strike:120,price:10})],100,model);assert(below[0].text.includes('below intrinsic value $20.00'));
   assert.equal(ctx.pc([{id:'s',type:'Stock',strike:0,expiry:0,iv:0,price:1}],100,model).length,0);
   assert(html.includes('aria-label="Price check"'));});
+
+test('AR78 chart Reset view: one button or the 0 key restores today, IV unchanged, auto range, overlays off',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.ck=chartKeyFor;',ctx);
+  assert.deepEqual({...ctx.ck({key:'0',target:{closest:()=>null}})},{reset:true});assert.equal(ctx.ck({key:'0',target:{closest:()=>({})}}),null,'typing 0 in a field is not a shortcut');
+  assert(html.includes("const resetView = () => { setSimulatedDays(0); setIvAdjustment(0); setZoom('auto'); setShowStock(false); setShowLegs(false); };"));
+  assert(html.includes('onClick={resetView} disabled={simulatedDays === 0 && ivAdjustment === 0'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);

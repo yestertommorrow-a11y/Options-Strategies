@@ -2010,9 +2010,11 @@
 
         const handleDayChange = (delta) => setSimulatedDays((p) => Math.max(0, Math.min(p + delta, maxExpiry)));
         const handleIvChange = (delta) => setIvAdjustment((p) => Math.max(-50, Math.min(p + delta, 50)));
-        const chartKeysRef = useRef(null); chartKeysRef.current = { handleDayChange, handleIvChange };
+        // AR78: one action puts the chart back to its starting view.
+        const resetView = () => { setSimulatedDays(0); setIvAdjustment(0); setZoom('auto'); setShowStock(false); setShowLegs(false); };
+        const chartKeysRef = useRef(null); chartKeysRef.current = { handleDayChange, handleIvChange, resetView };
         useEffect(() => {
-          const onKey = e => { const a = chartKeyFor(e); if (!a) return; e.preventDefault(); if (a.days) chartKeysRef.current.handleDayChange(a.days); else chartKeysRef.current.handleIvChange(a.iv); };
+          const onKey = e => { const a = chartKeyFor(e); if (!a) return; e.preventDefault(); if (a.reset) chartKeysRef.current.resetView(); else if (a.days) chartKeysRef.current.handleDayChange(a.days); else chartKeysRef.current.handleIvChange(a.iv); };
           window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
         }, []);
 
@@ -2061,6 +2063,8 @@
                   {isFullScreen && <span className="text-tasty-accent ml-2 text-xs font-bold">[100% FOCUS]</span>}
                 </h3>
                 <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                  <button type="button" onClick={resetView} disabled={simulatedDays === 0 && ivAdjustment === 0 && zoom === 'auto' && !showStock && !showLegs} title="Back to today, IV unchanged, automatic range (key: 0)"
+                    className="tap-28 px-2 py-1 rounded border border-gray-700 bg-gray-800 text-[11px] text-gray-300 hover:text-white disabled:opacity-40">Reset view</button>
                   <div role="group" aria-label="Chart price range" className="flex rounded border border-gray-700 overflow-hidden text-[11px]">
                     {CHART_ZOOMS.map(([k, label]) => <button key={label} type="button" aria-pressed={zoom === k} onClick={() => setZoom(k)}
                       className={`tap-28 px-2 py-1 ${zoom === k ? 'bg-tasty-accent text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>{label}</button>)}
@@ -2820,13 +2824,13 @@
       // AR38: tickers that loaded successfully this session, newest first (memory only; never stored).
       const pushRecent = (list, sym, max = 6) => (typeof sym === 'string' && /^[A-Z0-9.^/-]{1,20}$/.test(sym)) ? [sym, ...list.filter(x => x !== sym)].slice(0, max) : list;
       // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
-      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit'], ['Ctrl+Y / Ctrl/Cmd+Shift+Z', 'Redo leg edit'], ['[ and ]', 'Payoff chart: one day earlier / later'], ['- and =', 'Payoff chart: IV shift down / up 1 point']];
+      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit'], ['Ctrl+Y / Ctrl/Cmd+Shift+Z', 'Redo leg edit'], ['[ and ]', 'Payoff chart: one day earlier / later'], ['- and =', 'Payoff chart: IV shift down / up 1 point'], ['0', 'Payoff chart: reset view (today, IV unchanged, auto range)']];
       // AR67: chart keys, handled by the payoff chart itself (it owns the day and IV sliders). Same
       // guards as the other single-key shortcuts.
       const chartKeyFor = e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return null;
         if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;
-        return { '[': { days: -1 }, ']': { days: 1 }, '-': { iv: -1 }, '=': { iv: 1 }, '+': { iv: 1 } }[String(e.key)] || null;
+        return { '[': { days: -1 }, ']': { days: 1 }, '-': { iv: -1 }, '=': { iv: 1 }, '+': { iv: 1 }, '0': { reset: true } }[String(e.key)] || null;
       };
       const shortcutFor = e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return null;
