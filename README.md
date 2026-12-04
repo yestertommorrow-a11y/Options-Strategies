@@ -28,6 +28,7 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
   risk budget, shift all strikes, roll expiries ±7 days). Saved strategies carry an optional
   thesis note, can be filtered, sorted, backed up to one JSON file and restored, and can be
   compared against the builder. The scenario grid has ±5/20/40% ranges.
+- A price check for entries far from the model (typos, stale quotes) and a one-tap chart reset.
 - Plain-language Greeks, an early-assignment watch for short in-the-money options, 50% target /
   stop levels on the payoff chart, Flip side, and undo / redo for leg edits.
 - Leg editor shows each expiry's calendar date (weekends flagged, one tap to the Friday before)

@@ -824,6 +824,10 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR76 Saved strategies: "Back up all" downloads one JSON array; Import JSON restores it (each
         entry validated like stored data; ids already saved are skipped, so restoring twice adds
         nothing) and reports added / already saved / invalid counts.
+   AR77 Price check: entries more than 30% (and $0.20) away from the model at the leg's own IV,
+        or below intrinsic value, are listed as possible typos or stale quotes.
+   AR78 Payoff chart: Reset view button and the 0 key (today, IV unchanged, auto range,
+        overlays off); disabled when the view is already at its start.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
