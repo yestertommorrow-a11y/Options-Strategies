@@ -851,6 +851,12 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR90 Saved strategies: sort by "P/L now" (best first; other tickers last, newest first).
    AR91 Saved strategies: each card shows the entry debit / credit (Debit $1,400.00, Credit $664.00).
    AR92 Payoff chart: the % key toggles $ P/L / % of risk (listed in the ? shortcuts; 11 entries).
+   AR93 Copy summary: the theta pace line after the Greeks.
+   ROUND 2 END (2026-12-04): AR25-AR93 all kept, none discarded; logic checks 165 -> 234, all
+        passing. Stopped at about 91-92% of the 5-hour window, estimated from pace: the last
+        reading was 86%, and later reads returned "unavailable". Every kept feature was checked in
+        the browser preview, except AR79 (live quotes are blocked there), which is unit-checked
+        only. Nothing pushed or merged; branch autoresearch/dec4.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
