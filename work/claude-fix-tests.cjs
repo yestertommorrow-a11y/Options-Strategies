@@ -998,7 +998,7 @@ test('AR68 copy summary adds breakevens over time when supplied; unchanged other
   assert.equal(ctx.st(base).split('\n').length,4);
   const lines=ctx.st({...base,beOverTime:[{day:0,breakevens:[95.5,104]},{day:30,breakevens:[]}]}).split('\n');
   assert.equal(lines[3],'Breakevens over time: T+0 $95.50 / $104.00; T+30 none');assert(lines[4].includes('not investment advice'));
-  assert(html.includes('beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs)'));});
+  assert(html.includes('beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs), pace: thetaPace(sg.theta, sm.maxProfit)'));});
 
 test('AR69 scenario grid: sticky spot-move column on narrow screens; today-at-spot cell outlined',()=>{
   assert(html.includes('.lab-grid tbody th, .lab-grid thead th:first-child { position:sticky; left:0;'));assert(/\.lab-grid tbody th[^}]*background:#/.test(html),'opaque so values do not show through');
@@ -1157,6 +1157,12 @@ test('AR92 % key toggles the chart between $ and % of risk (no-op when risk is u
   const ev=(key,o={})=>({key,target:{closest:()=>o.inField?{}:null},...o});
   assert.deepEqual({...ctx.ck(ev('%'))},{pct:true});assert.equal(ctx.ck(ev('%',{inField:true})),null);
   assert(ctx.sc.some(r=>r[0]==='%'));assert(html.includes('togglePct: () => { if (base != null) setPctMode(m => !m); }'));assert(html.includes('else if (a.pct) chartKeysRef.current.togglePct();'));});
+
+test('AR93 copy summary adds the theta pace line after the Greeks when supplied',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  const lines=ctx.st({...base,pace:'Time decay earns about 1.7%.'}).split('\n');assert(lines[2].startsWith('Delta'));assert.equal(lines[3],'Time decay earns about 1.7%.');
+  assert.equal(ctx.st(base).split('\n').length,4,'unchanged without pace');});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
