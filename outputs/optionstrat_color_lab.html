@@ -2676,6 +2676,13 @@
       // AR27: phones and tablets get a dock with the strategy's max profit / loss and jumps to the sections
       // that sit far apart in the single-column layout. Hidden at lg and up, where both columns are visible.
       const DOCK_SECTIONS = [['legs-section', 'Legs'], ['chart-section', 'Chart'], ['scenario-section', 'Scenarios']];
+      // AR64: the dock marks the section being read: the last one whose top has passed 40% of the
+      // viewport height (sections in page order; tops relative to the viewport); none above the first.
+      const activeDockSection = (tops, viewportHeight) => {
+        let active = null;
+        for (const [id, top] of tops) if (Number.isFinite(top) && top <= viewportHeight * 0.4) active = id;
+        return active;
+      };
       const dockFigures = metrics => ({
         profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
         loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
@@ -2732,13 +2739,21 @@
       const MobileDock = ({ legs }) => {
         const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
         const go = id => document.getElementById(id)?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' });
+        const [active, setActive] = useState(null);
+        useEffect(() => {
+          // Three rectangle reads per scroll event; React skips the render when the section is unchanged.
+          const onScroll = () => setActive(activeDockSection(DOCK_SECTIONS.map(([id]) => [id, document.getElementById(id)?.getBoundingClientRect().top ?? NaN]), window.innerHeight));
+          onScroll(); window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll);
+          return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
+        }, []);
         return (
           <nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-tasty-panel/95 backdrop-blur border-t border-gray-700 px-3 pt-2 flex items-center gap-2 text-xs" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
             <div className="flex-1 min-w-0 font-mono leading-tight">
               <div className="truncate"><span className="text-gray-400">Max profit </span><span className="text-tasty-accent">{f.profit}</span></div>
               <div className="truncate"><span className="text-gray-400">Max loss </span><span className="text-tasty-danger">{f.loss}</span></div>
             </div>
-            {DOCK_SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)} className="tap-28 px-2.5 py-2 rounded bg-gray-800 text-gray-100 font-semibold">{label}</button>)}
+            {DOCK_SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)} aria-current={active === id ? 'location' : undefined}
+              className={`tap-28 px-2.5 py-2 rounded font-semibold ${active === id ? 'bg-tasty-accent text-black' : 'bg-gray-800 text-gray-100'}`}>{label}</button>)}
           </nav>
         );
       };

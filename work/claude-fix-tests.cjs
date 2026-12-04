@@ -959,6 +959,14 @@ test('AR63 reduced motion: every scripted scroll reads prefers-reduced-motion; C
   assert.equal(run(q=>q.includes('reduce')),'auto');assert.equal(run(()=>false),'smooth');assert.equal(run(null),'smooth');
   assert(html.includes('scroll-behavior: auto !important;'));});
 
+test('AR64 dock highlights the section being read (last top past 40% of the viewport)',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR64: the dock marks','      const dockFigures')+';globalThis.ad=activeDockSection;',ctx);
+  const T=(a,b,c)=>[['legs-section',a],['chart-section',b],['scenario-section',c]];
+  assert.equal(ctx.ad(T(500,1500,3000),800),null,'above the first section');assert.equal(ctx.ad(T(200,1500,3000),800),'legs-section');
+  assert.equal(ctx.ad(T(-900,300,1800),800),'chart-section');assert.equal(ctx.ad(T(-3000,-1500,0),800),'scenario-section');
+  assert.equal(ctx.ad(T(-900,NaN,1800),800),'legs-section','missing section skipped');
+  assert(html.includes("aria-current={active === id ? 'location' : undefined}"));assert(html.includes("window.addEventListener('scroll', onScroll, { passive: true })"));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
