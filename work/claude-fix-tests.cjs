@@ -742,6 +742,15 @@ test('AR38 recent tickers: newest first, de-duplicated, capped, valid symbols on
   const app=html.slice(html.indexOf('      const App = () => {'));assert(!/localStorage[^;\n]*recent/i.test(app),'not persisted');
   assert(html.includes('<nav aria-label="Recent tickers"'));assert(html.includes('onClick={() => handleYahooFetch(t)}'));});
 
+test('AR39 chart drag: mouse moves time and IV; touch swipe moves time only and keeps vertical scrolling',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR39: chart drag','      // AR32: chart image export')+';globalThis.dg=dragToScenario;',ctx);const D=(...a)=>JSON.parse(JSON.stringify(ctx.dg(...a)));
+  const st={startDays:5,startIv:0};
+  assert.deepEqual(D(st,150,100,{maxExpiry:45}),{days:15,iv:10},'mouse: 15px/day, 10px/IV point');
+  assert.deepEqual(D(st,80,300,{maxExpiry:45,touch:true}),{days:15,iv:0},'touch: 8px/day, IV unchanged');
+  assert.deepEqual(D(st,-1000,-1000,{maxExpiry:45}),{days:0,iv:-50});assert.deepEqual(D(st,5000,5000,{maxExpiry:45}),{days:45,iv:50});
+  assert.deepEqual(D(st,250,150,{maxExpiry:45,fullScreen:true}),{days:15,iv:10});
+  assert(html.includes("onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}"));assert(html.includes("style={{ touchAction: 'pan-y' }}"),'vertical page scroll preserved');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

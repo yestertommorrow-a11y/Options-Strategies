@@ -1716,6 +1716,15 @@
         </div>;
       };
 
+      // AR39: chart drag -> time / IV. Mouse: right = later, up = higher IV. Touch: only a sideways
+      // swipe changes time (IV stays), so vertical swipes keep scrolling the page.
+      const dragToScenario = (start, dx, dy, { fullScreen = false, maxExpiry = 30, touch = false } = {}) => {
+        const ppd = fullScreen ? 25 : touch ? 8 : 15, ppi = fullScreen ? 15 : 10;
+        return {
+          days: Math.max(0, Math.min(start.startDays + Math.round(dx / ppd), maxExpiry)),
+          iv: touch ? start.startIv : Math.max(-50, Math.min(start.startIv + Math.round(dy / ppi), 50)),
+        };
+      };
       // AR32: chart image export. Wraps the chart's own SVG with a solid background and a caption so the
       // PNG reads on its own (light or dark viewers); the caption is XML-escaped.
       const xmlEscape = t => String(t).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
@@ -1844,16 +1853,26 @@
         };
         const handleMouseMove = (e) => {
           if (!isDragging || !dragStartRef.current) return;
-          const dx = e.clientX - dragStartRef.current.x;
-          const dy = dragStartRef.current.y - e.clientY;
-          const PPD = isFullScreen ? 25 : 15;
-          const PPI = isFullScreen ? 15 : 10;
-          const nd = Math.max(0, Math.min(dragStartRef.current.startDays + Math.round(dx / PPD), maxExpiry));
-          const ni = Math.max(-50, Math.min(dragStartRef.current.startIv + Math.round(dy / PPI), 50));
+          const { days: nd, iv: ni } = dragToScenario(dragStartRef.current, e.clientX - dragStartRef.current.x, dragStartRef.current.y - e.clientY, { fullScreen: isFullScreen, maxExpiry });
           if (nd !== simulatedDays) setSimulatedDays(nd);
           if (ni !== ivAdjustment) setIvAdjustment(ni);
         };
         const handleMouseUp = () => { setIsDragging(false); dragStartRef.current = null; };
+        const touchRef = useRef(null);
+        const handleTouchStart = e => {
+          if (e.touches.length !== 1 || e.target.closest('button') || e.target.closest('input')) { touchRef.current = null; return; }
+          const t = e.touches[0];
+          touchRef.current = { x: t.clientX, y: t.clientY, startDays: simulatedDays, startIv: ivAdjustment, axis: null };
+        };
+        const handleTouchMove = e => {
+          const st = touchRef.current; if (!st || e.touches.length !== 1) return;
+          const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+          if (!st.axis) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; st.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+          if (st.axis !== 'x') return;
+          const { days } = dragToScenario(st, dx, 0, { fullScreen: isFullScreen, maxExpiry, touch: true });
+          if (days !== simulatedDays) setSimulatedDays(days);
+        };
+        const handleTouchEnd = () => { touchRef.current = null; };
 
         useEffect(() => {
           const onEsc = (e) => { if (e.key === 'Escape') setIsFullScreen(false); };
@@ -1914,7 +1933,8 @@
               </div>
             </div>
             <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'h-[calc(100vh-180px)]' : 'h-[400px]'}`}
-              ref={plotRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+              ref={plotRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
+              onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} style={{ touchAction: 'pan-y' }}>
               {isDragging && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
                   <div className="bg-black/80 backdrop-blur-md text-white px-6 py-3 rounded-full border border-tasty-accent/30 shadow-2xl flex items-center gap-6">
