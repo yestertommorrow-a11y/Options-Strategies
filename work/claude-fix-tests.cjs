@@ -998,7 +998,7 @@ test('AR68 copy summary adds breakevens over time when supplied; unchanged other
   assert.equal(ctx.st(base).split('\n').length,4);
   const lines=ctx.st({...base,beOverTime:[{day:0,breakevens:[95.5,104]},{day:30,breakevens:[]}]}).split('\n');
   assert.equal(lines[3],'Breakevens over time: T+0 $95.50 / $104.00; T+30 none');assert(lines[4].includes('not investment advice'));
-  assert(html.includes('beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice))'));});
+  assert(html.includes('beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs)'));});
 
 test('AR69 scenario grid: sticky spot-move column on narrow screens; today-at-spot cell outlined',()=>{
   assert(html.includes('.lab-grid tbody th, .lab-grid thead th:first-child { position:sticky; left:0;'));assert(/\.lab-grid tbody th[^}]*background:#/.test(html),'opaque so values do not show through');
@@ -1119,6 +1119,12 @@ test('AR86 net debit / credit at entry',()=>{
   assert.equal(ctx.ne.netEntry([L('Buy',5),L('Sell',2)]),-300);assert.equal(ctx.ne.netEntryText(-300),'Net debit $300.00 paid at entry');
   assert.equal(ctx.ne.netEntryText(ctx.ne.netEntry([L('Sell',1.5,2)])),'Net credit $300.00 received at entry');assert.equal(ctx.ne.netEntryText(0),'Even money at entry');
   assert(html.includes('data-testid="net-entry"'));});
+
+test('AR87 copy summary adds the net debit / credit line after the legs when supplied',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR86: cash at entry','      // AR45: max profit')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[{action:'Sell',contracts:1,type:'Put',strike:95,expiry:30,iv:20,price:2}],metrics:{maxProfit:200,maxLoss:-9300,breakevens:[93]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  assert.equal(ctx.st(base).split('\n').length,5,'unchanged without net');
+  const lines=ctx.st({...base,net:200}).split('\n');assert.equal(lines[2],'Net credit $200.00 received at entry (before costs)');assert(lines[3].startsWith('Max profit'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
