@@ -1003,6 +1003,16 @@ test('AR69 scenario grid: sticky spot-move column on narrow screens; today-at-sp
   assert(html.includes('.lab-grid tbody th, .lab-grid thead th:first-child { position:sticky; left:0;'));assert(/\.lab-grid tbody th[^}]*background:#/.test(html),'opaque so values do not show through');
   assert(html.includes("className={r.move===0&&i===0?'lab-now':undefined}"));assert(html.includes('.lab-grid td.lab-now { outline:2px solid'));});
 
+test('AR70 templates: Long Put builds a put; Collar, Cash-Secured Put and Call Butterfly legs',()=>{
+  const sw=slice('          switch (type) {','          // BS-model legs render');
+  const ctx=featureCtx();vm.runInContext(`globalThis.build=(type,stockPrice)=>{const newLegs=[];const dte=45;const s=v=>parseFloat(v.toFixed(2));const getPrice=()=>1;const spotProvenance=()=>({});const L=p=>({contracts:1,...p});${sw};return newLegs;};`,ctx);
+  const T=vm.runInContext('StrategyTemplate',ctx),sig=ls=>ls.map(l=>`${l.action} ${l.contracts} ${l.type} ${l.strike}`).join(' | ');
+  assert.equal(sig(ctx.build(T.LongPut,100)),'Buy 1 Put 100');
+  assert.equal(sig(ctx.build(T.Collar,100)),'Buy 1 Stock 0 | Buy 1 Put 95 | Sell 1 Call 105');
+  assert.equal(sig(ctx.build(T.CashSecuredPut,100)),'Sell 1 Put 95');
+  assert.equal(sig(ctx.build(T.ButterflyCall,100)),'Buy 1 Call 95 | Sell 2 Call 100 | Buy 1 Call 105');
+  for(const v of Object.values(T))if(v!==T.Custom&&v!==T.LongCall)assert.notEqual(sig(ctx.build(v,100)),'Buy 1 Call 100',`${v} falls through to the default`);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

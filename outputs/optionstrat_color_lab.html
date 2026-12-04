@@ -221,6 +221,9 @@
         JadeLizard: 'Jade Lizard',
         Straddle: 'Straddle',
         Strangle: 'Strangle',
+        Collar: 'Collar',
+        CashSecuredPut: 'Cash-Secured Put',
+        ButterflyCall: 'Butterfly (Call)',
       };
 
       /* ================================================================
@@ -2990,6 +2993,27 @@
           const L = (partial) => ({ id: id(), contracts: 1, iv: currentIv, premiumSource:'Theoretical model', ...partial });
 
           switch (type) {
+            // AR70: Long Put used to fall through to the default (a long call).
+            case StrategyTemplate.LongPut:
+              newLegs.push(L({ type: OptionType.Put, action: ActionType.Buy, strike: s(stockPrice), expiry: dte, price: getPrice(s(stockPrice), dte, OptionType.Put) }));
+              break;
+            case StrategyTemplate.Collar:
+              newLegs.push(
+                L({ type: OptionType.Stock, action: ActionType.Buy, strike: 0, expiry: 0, price: stockPrice, iv: 0, ...spotProvenance() }),
+                L({ type: OptionType.Put, action: ActionType.Buy, strike: s(stockPrice * 0.95), expiry: dte, price: getPrice(s(stockPrice * 0.95), dte, OptionType.Put) }),
+                L({ type: OptionType.Call, action: ActionType.Sell, strike: s(stockPrice * 1.05), expiry: dte, price: getPrice(s(stockPrice * 1.05), dte, OptionType.Call) })
+              );
+              break;
+            case StrategyTemplate.CashSecuredPut:
+              newLegs.push(L({ type: OptionType.Put, action: ActionType.Sell, strike: s(stockPrice * 0.95), expiry: dte, price: getPrice(s(stockPrice * 0.95), dte, OptionType.Put) }));
+              break;
+            case StrategyTemplate.ButterflyCall:
+              newLegs.push(
+                L({ type: OptionType.Call, action: ActionType.Buy, strike: s(stockPrice * 0.95), expiry: dte, price: getPrice(s(stockPrice * 0.95), dte, OptionType.Call) }),
+                L({ type: OptionType.Call, action: ActionType.Sell, strike: s(stockPrice), expiry: dte, price: getPrice(s(stockPrice), dte, OptionType.Call), contracts: 2 }),
+                L({ type: OptionType.Call, action: ActionType.Buy, strike: s(stockPrice * 1.05), expiry: dte, price: getPrice(s(stockPrice * 1.05), dte, OptionType.Call) })
+              );
+              break;
             case StrategyTemplate.CoveredCall:
               newLegs.push(
                 L({ type: OptionType.Stock, action: ActionType.Buy, strike: 0, expiry: 0, price: stockPrice, iv: 0, ...spotProvenance() }),
