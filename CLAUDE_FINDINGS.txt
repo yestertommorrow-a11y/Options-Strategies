@@ -836,6 +836,7 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         the Scenario Lab "now" cell; -$239.15 after setting spot to $470.
    AR81 Payoff chart: "$ P/L" / "% of risk" toggle; the y-axis and tooltip show P/L as a percent
         of the modeled max loss (disabled when the loss is unlimited).
+   AR82 Payoff chart: the days slider shows the calendar date it points at (T+10 Days Dec 14).
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
