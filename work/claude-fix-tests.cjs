@@ -888,6 +888,17 @@ test('AR55 flip side: buys and sells swap, prices kept, payoff mirrors around ze
   for(const x of [80,95,97.5,100,120])assert.equal(pl(f,x),-pl(legs,x));
   assert(html.includes('onClick={() => setLegs(flipSides(legs))}'));});
 
+test('AR56 early assignment watch: short ITM options with little time value or <=5 days are flagged',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR56: early-assignment watch','      // AR55: the other side')+';globalThis.ar=assignmentRisk;',ctx);
+  const model={rate:.04,dividend:0};
+  const L=(o)=>({id:o.id||'x',type:'Put',action:'Sell',strike:100,expiry:30,iv:20,price:1,contracts:1,...o});
+  assert.equal(ctx.ar([L({strike:95})],100,model).length,0,'OTM short put not flagged');
+  assert.equal(ctx.ar([L({strike:101,expiry:30})],100,model).length,0,'slightly ITM with time value not flagged');
+  const deep=ctx.ar([L({id:'d',strike:130,expiry:30,iv:15})],100,model);assert.equal(deep.length,1);assert(deep[0].text.startsWith('Short Put 130 is $30.00 in the money'));
+  const near=ctx.ar([L({id:'n',type:'Call',strike:98,expiry:3})],100,model);assert.equal(near.length,1);assert(near[0].text.includes('and 3 days to expiry'));
+  assert.equal(ctx.ar([L({action:'Buy',strike:130})],100,model).length,0,'long options never flagged');
+  assert(html.includes('aria-label="Early assignment watch"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

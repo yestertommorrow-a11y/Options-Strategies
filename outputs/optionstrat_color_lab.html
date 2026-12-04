@@ -2213,6 +2213,16 @@
         }
         return { error: `One unit of this position risks more than ${formatCurrency(budget)}.` };
       };
+      // AR56: early-assignment watch for short options that are in the money with little time value
+      // left (under $0.10 a share) or 5 days or less to expiry. US equity options are American-style.
+      const assignmentRisk = (legs, spot, model) => legs.filter(l => l.action === ActionType.Sell && l.type !== OptionType.Stock).map(l => {
+        const intrinsic = l.type === OptionType.Call ? Math.max(spot - l.strike, 0) : Math.max(l.strike - spot, 0);
+        if (!(intrinsic > 0)) return null;
+        const value = calculateOptionPrice(spot, l.strike, Math.max(l.expiry, 0) / 365, model.rate, l.iv / 100, l.type, model.dividend);
+        const extrinsic = Math.max(0, value - intrinsic);
+        if (extrinsic >= 0.10 && l.expiry > 5) return null;
+        return { id: l.id, text: `Short ${l.type} ${l.strike} is ${formatCurrency(intrinsic)} in the money with about ${formatCurrency(extrinsic)} of time value left${l.expiry <= 5 ? ` and ${l.expiry} day${l.expiry === 1 ? '' : 's'} to expiry` : ''}: early assignment is possible.` };
+      }).filter(Boolean);
       // AR55: the other side of the trade: every Buy becomes a Sell and back, entry prices kept, so a
       // credit spread shows as the matching debit spread (and the payoff mirrors around zero).
       const flipSides = legs => legs.map(l => ({ ...l, action: l.action === ActionType.Buy ? ActionType.Sell : ActionType.Buy }));
@@ -2236,6 +2246,7 @@
       const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
         const [sizeNote, setSizeNote] = useState(null);
+        const assignment = useMemo(() => assignmentRisk(legs, stockPrice, model), [legs, stockPrice, model]);
         const addLeg = () => {
           const newLeg = {
             id: Math.random().toString(36).substr(2, 9),
@@ -2333,6 +2344,7 @@
                   <NumberField aria-label="Risk budget in dollars" invalidHint="Enter a budget above 0" value={null} placeholder="e.g. 1000" className="w-24 bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs font-mono"
                     onCommit={v => { const r = sizeToRisk(legs, Number(v)); if (r.error) { setSizeNote(r.error); return; } setLegs(r.legs); setSizeNote(`Sized to ${r.units} unit${r.units === 1 ? '' : 's'}: max loss ${formatCurrency(r.risk)} of ${formatCurrency(Number(v))}.`); }} /></label>
                 {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
+                {assignment.length > 0 && <ul aria-label="Early assignment watch" className="basis-full text-amber-300 space-y-1 list-disc pl-5">{assignment.map(a => <li key={a.id}>{a.text}</li>)}</ul>}
               </div>;
             })()}
             {/* Leg editor layout follows the width of THIS panel (container query), not the window:
