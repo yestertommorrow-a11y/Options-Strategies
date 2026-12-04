@@ -1078,6 +1078,16 @@ test('AR79 quote age: minutes, hours, days; stale after 20 min; null without a t
   assert.equal(qa(now+60000,now).text,'just now','clock skew');assert.equal(qa(null,now),null);
   assert(html.includes('data-testid="quote-age"'));assert(html.includes('setInterval(() => setClock(Date.now()), 30000)'));});
 
+test('AR80 saved strategy P/L now: same ticker only; aged legs priced at current spot',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR80: a saved strategy','      // AR75: sort saved strategies')+';globalThis.pn=savedPLNow;',ctx);
+  const day=864e5,now=Date.UTC(2026,11,4),saved={symbol:'SPY',timestamp:now-10*day,model:{rate:.04,dividend:0},legs:[{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1}]};
+  assert.equal(ctx.pn(saved,'QQQ',110,now),null,'other ticker');assert.equal(ctx.pn(saved,'SPY',0,now),null);
+  assert(Math.abs(ctx.pn(saved,'SPY',110,now)-1000)<1e-6,'100 shares up $10');
+  const opt={...saved,legs:[{type:'Call',action:'Buy',strike:100,expiry:20,iv:20,price:2,contracts:1}]};
+  const cp=vm.runInContext('calculateOptionPrice',ctx),v=cp(105,100,10/365,.04,.2,'Call',0);
+  assert(Math.abs(ctx.pn(opt,'SPY',105,now)-(v-2)*100)<0.5,'option aged 20d -> 10d left');
+  assert(html.includes('symbol={symbol} spot={currentPrice}'));assert(html.includes('data-testid="saved-pl-now"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

@@ -2685,6 +2685,14 @@
         if (!words.length) return list;
         return list.filter(s => { const hay = `${s.name} ${s.symbol} ${s.note || ''}`.toLowerCase(); return words.every(w => hay.includes(w)); });
       };
+      // AR80: a saved strategy's modeled P/L now: its legs aged to today (same as a load), priced at the
+      // current spot with each leg's saved IV and the saved model. Only for the ticker on screen.
+      const savedPLNow = (saved, symbol, spot, now = Date.now()) => {
+        if (!saved || saved.symbol !== symbol || !(spot > 0)) return null;
+        const aged = ageSavedLegs(saved.legs, saved.timestamp, now).legs;
+        const model = saved.model || {};
+        return aged.reduce((sum, l) => sum + calculateLegProfit({ ...l, model }, spot, 0, 0), 0);
+      };
       // AR75: sort saved strategies (a copy): newest first (unknown dates last), by name, or by symbol
       // then newest.
       const sortSaved = (list, key) => {
@@ -2693,7 +2701,7 @@
         const cmp = { newest: (a, b) => t(b) - t(a), name: byName, symbol: (a, b) => String(a.symbol).localeCompare(String(b.symbol)) || t(b) - t(a) }[key];
         return cmp ? list.slice().sort(cmp) : list;
       };
-      const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote }) => {
+      const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote, symbol, spot }) => {
         const [query, setQuery] = useState('');
         const [sortKey, setSortKey] = useState('newest');
         const shown = sortSaved(filterSaved(strategies, query), sortKey);
@@ -2763,6 +2771,7 @@
                       <div className="flex items-center justify-between mt-3">
                         <div className="text-[10px] text-gray-400 font-mono">
                           {strategy.legs.length} Leg{strategy.legs.length !== 1 ? 's' : ''} • Spot: {formatCurrency(strategy.underlyingPrice)}
+                          {(() => { const pl = savedPLNow(strategy, symbol, spot); return pl == null ? null : <div data-testid="saved-pl-now" className={pl >= 0 ? 'text-tasty-accent' : 'text-tasty-danger'} title="Modeled P/L if closed now at the current spot (saved IVs, aged to today)">Now at {formatCurrency(spot)}: {signedCurrency(pl)}</div>; })()}
                         </div>
                         <button onClick={() => onLoad(strategy)} className="flex items-center gap-1.5 px-3 py-1 bg-tasty-accent hover:bg-tasty-accent/90 text-black text-[10px] font-bold uppercase rounded transition-colors">
                           <ExternalLink size={10} /> Load Strategy
@@ -3638,7 +3647,7 @@
                     <button type="button" onClick={() => setStorageNotice(null)} className="text-amber-300 hover:text-white" aria-label="Dismiss storage notice">&times;</button>
                   </div>
                 )}
-                <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy}
+                <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy} symbol={symbol} spot={currentPrice}
                   onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved)); document.getElementById('compare-section')?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' }); }}
                   onDelete={deleteSavedStrategy} persist={persistStrategies}
                   onNote={saved => setDialog({ title: 'Thesis note', message: `Why this trade, exit plan, what would change your mind (${saved.name}). Up to 280 characters; leave empty to remove.`, input: true, initial: saved.note || '', confirmLabel: 'Save note',
