@@ -767,6 +767,16 @@ test('AR41 comparison overlay: A and B curves match the table model; range centr
   assert.equal(ctx.cc.comparisonCurve(A,B,0,0,0,m).length,0);assert.deepEqual(JSON.parse(JSON.stringify(ctx.cc.COMPARE_COLORS)),{a:'#a855f7',b:'#10b981'});
   assert(html.includes('strokeDasharray="6 4"'),'A dashed: identity not by color alone');assert(html.includes('<ComparisonChart points={comparisonCurve('));});
 
+test('AR42 print / PDF: print styles hide controls and dock, keep panels whole; heading carries source and disclaimer',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR42: the line printed','      // AR38: tickers that loaded')+';globalThis.ph=printHeading;',ctx);
+  const h=ctx.ph('SPY',739.18,'Yahoo regular market quote',new Date(Date.UTC(2026,11,4)));assert(h.startsWith('SPY at $739.18 (Yahoo regular market quote) · printed '));assert(h.includes('not investment advice'));
+  const css=html.slice(html.indexOf('@media print {'),html.indexOf('.print-only { display: none; }'));
+  for(const sel of ['nav[aria-label="Strategy quick view"]','nav[aria-label="Recent tickers"]','break-inside: avoid','print-color-adjust: exact',' button,'])assert(css.includes(sel),sel);
+  const ds=[{open:false},{open:false}];
+  const restore=vm.runInContext('openDetailsForPrint',ctx)({querySelectorAll:()=>ds});assert(ds.every(d=>d.open),'opened for print');restore();assert(ds.every(d=>!d.open),'closed again after');
+  assert(html.includes("window.addEventListener('beforeprint', before)"));
+  assert(html.includes('onClick={() => window.print()}'));assert(html.includes('className="print-only'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

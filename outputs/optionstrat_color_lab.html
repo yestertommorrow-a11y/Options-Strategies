@@ -118,6 +118,17 @@
       /* AR17: Tailwind gray-500 text is about 3:1 on these dark panels (WCAG AA needs 4.5:1 for
          small text). Lift it to gray-400; hover:text-* classes still win on specificity. */
       body .text-gray-500 { color: #9ca3af; }
+      /* AR42: print / save as PDF. Keeps the dark colors (charts are drawn for them), drops controls
+         that do nothing on paper, and keeps each panel on one page where it fits. */
+      @media print {
+        @page { margin: 10mm; }
+        html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print, button, input[type="file"], nav[aria-label="Strategy quick view"], nav[aria-label="Recent tickers"], [role="dialog"] { display: none !important; }
+        .lab-panel, section, figure, .recharts-wrapper { break-inside: avoid; }
+        .min-h-screen { padding-bottom: 0 !important; }
+        .print-only { display: block !important; }
+      }
+      .print-only { display: none; }
     </style>
 
     <!--
@@ -2476,6 +2487,15 @@
         profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
         loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
       });
+      // AR42: the line printed at the top of a PDF / paper copy.
+      const printHeading = (symbol, spot, source, at = new Date()) =>
+        `${symbol} at ${formatCurrency(spot)} (${source}) · printed ${at.toLocaleString()} · analysis only, not investment advice; verify prices with your broker.`;
+      // Collapsed panels cannot be shown by CSS alone, so they are opened for printing and closed again after.
+      const openDetailsForPrint = root => {
+        const closed = [...root.querySelectorAll('details:not([open])')];
+        closed.forEach(d => { d.open = true; });
+        return () => closed.forEach(d => { d.open = false; });
+      };
       // AR38: tickers that loaded successfully this session, newest first (memory only; never stored).
       const pushRecent = (list, sym, max = 6) => (typeof sym === 'string' && /^[A-Z0-9.^/-]{1,20}$/.test(sym)) ? [sym, ...list.filter(x => x !== sym)].slice(0, max) : list;
       // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
@@ -2537,6 +2557,13 @@
         const [compareSnapshot,setCompareSnapshot]=useState(null);
         const [panelsOpen] = useState(startPanelsOpen);
         const [recentTickers, setRecentTickers] = useState([]);
+        useEffect(() => {
+          let restore = null;
+          const before = () => { restore = openDetailsForPrint(document); };
+          const after = () => { restore?.(); restore = null; };
+          window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
+          return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
+        }, []);
         // AR33: keyboard shortcuts (see SHORTCUTS).
         useEffect(()=>{
           const onKey=e=>{
@@ -3143,6 +3170,7 @@
                   title={`Load ${t} (live quote through the relays)`} className="tap-28 px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-600 font-mono text-gray-100 disabled:opacity-40">{t}</button>)}
               </nav>
             )}
+            <p className="print-only max-w-7xl mx-auto px-6 pt-4 text-xs text-gray-300">{printHeading(symbol, currentPrice, market?.source || underlyingSource)}</p>
             <main className="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-5 space-y-6">
                 <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
@@ -3167,7 +3195,7 @@
                 <section className="lab-panel" aria-label="Shared pricing and costs"><details open={panelsOpen} className="group"><summary className="cursor-pointer list-none flex flex-wrap items-baseline justify-between gap-x-3"><span className="lab-kicker">Shared pricing & costs</span><span className="text-xs text-gray-400 group-open:hidden">{pricingGist(model)} ▸</span></summary><div className="grid grid-cols-2 gap-3 mt-3">
                   {[['rate','Annual interest %',100,-10,100],['dividend','Annual dividend yield %',100,0,100],['commission','Option commission $ / contract / side',1,0,100],['stockCommission','Stock commission $ / share / side',1,0,10],['slippage','Slippage $ / share / side',1,0,100]].map(([key,label,scale,min,max])=><label key={key} className="text-xs text-gray-300">{label}<NumberField aria-label={label} invalidHint={`Enter a number from ${min} to ${max}`} value={Number((model[key]*scale).toFixed(6))} onCommit={raw=>{const value=Number(raw);if(!(Number.isFinite(value)&&value>=min&&value<=max))return false;setModel(m=>({...m,[key]:value/scale}));setCodeVerified(false);}} className="block w-full mt-1 p-2 rounded bg-gray-900 border border-gray-600"/></label>)}
                 </div><p className="text-xs text-gray-400 mt-3">Continuous dividend yield affects option valuation; stock dividend cashflows are excluded. P/L subtracts entry + closing commissions and slippage, including at expiry. Entry premiums stay fixed when assumptions change. Entry debit/credit excludes fees. Generated code must be checked against these assumptions.</p></details></section>
-                <div id="legs-section" className="flex flex-wrap gap-3 scroll-mt-4"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40">Copy share link</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
+                <div id="legs-section" className="flex flex-wrap gap-3 scroll-mt-4"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><button type="button" onClick={() => window.print()} title="Print this analysis or save it as a PDF" className="px-3 py-2 rounded bg-slate-700">Print / PDF</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40">Copy share link</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
                 <StrategyBuilder legs={legs} setLegs={(next) => { setLegs(next); setStrategyType(StrategyTemplate.Custom); }} stockPrice={currentPrice}
                   onDeltaHedge={handleDeltaHedge} onSave={saveCurrentStrategy}
                   onSyncChain={syncLegsToChain}
