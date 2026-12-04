@@ -840,6 +840,15 @@ test('AR50 chart zoom presets: auto keeps the strategy-sized range; fixed preset
   assert.equal(ctx.zr('junk',legs,100),0.25,'bad value falls back');assert.equal(ctx.zr(5,legs,100),0.9,'clamped');
   assert(html.includes('buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom)'));assert(html.includes('aria-label="Chart price range"'));});
 
+test('AR51 thesis notes: kept through storage/import, cleaned and capped; never put in share links',()=>{
+  const ctx=featureCtx();vm.runInContext('globalThis.n={validateStrategyImport,encodeShareHash,decodeShareHash};',ctx);
+  const base={symbol:'SPY',timestamp:Date.UTC(2026,11,4),underlyingPrice:700,underlyingIv:20,name:'Condor',legs:[{type:'Call',action:'Sell',strike:720,expiry:30,iv:20,price:5,contracts:1}]};
+  assert.equal(ctx.n.validateStrategyImport({...base,note:'  Range-bound\u0007into CPI\n'}).note,'Range-bound into CPI');
+  assert.equal(ctx.n.validateStrategyImport({...base,note:'x'.repeat(400)}).note.length,280);
+  assert(!('note' in ctx.n.validateStrategyImport({...base,note:'   '})));assert(!('note' in ctx.n.validateStrategyImport({...base,note:42})));
+  const back=ctx.n.decodeShareHash(ctx.n.encodeShareHash({...base,note:'private thesis'}));assert(!('note' in back),'share link excludes notes');
+  assert(html.includes('onNote={saved => setDialog('));assert(html.includes('data-testid="saved-note"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

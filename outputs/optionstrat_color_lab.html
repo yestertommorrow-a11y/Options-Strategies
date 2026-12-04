@@ -1390,7 +1390,9 @@
         // expiry (strict when present) let a loaded strategy be aged to today.
         const ts=value.timestamp;
         const timestamp=typeof ts==='number'&&Number.isFinite(ts)&&ts>0&&ts<=Date.now()+DAY_MS?ts:null;
-        return {name:typeof value.name==='string'?value.name.slice(0,100):'Imported strategy',symbol:value.symbol,timestamp,
+        // AR51: optional thesis note (plain text, control characters folded to spaces, at most 280 characters).
+        const note=typeof value.note==='string'?value.note.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,280):'';
+        return {...(note?{note}:{}),name:typeof value.name==='string'?value.name.slice(0,100):'Imported strategy',symbol:value.symbol,timestamp,
           underlyingPrice:number(value.underlyingPrice,.01,100000,'underlying price'),underlyingIv:number(value.underlyingIv,0,500,'IV'),model,
           legs:value.legs.map((l,i)=>{
             if(!l||!Object.values(OptionType).includes(l.type)||!Object.values(ActionType).includes(l.action))throw Error(`Invalid leg ${i+1}`);
@@ -2466,7 +2468,7 @@
         symbol: saved.symbol, spot: saved.underlyingPrice, name: saved.name,
         legs: JSON.parse(JSON.stringify(ageSavedLegs(saved.legs, saved.timestamp, now).legs)),
       });
-      const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare }) => {
+      const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote }) => {
         const exportToJSON = (strategy) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
@@ -2507,8 +2509,10 @@
                               <Clock size={10} /> {strategy.timestamp ? new Date(strategy.timestamp).toLocaleDateString() : 'Date unknown'}
                             </span>
                           </div>
+                          {strategy.note && <p data-testid="saved-note" className="text-xs text-gray-300 italic mt-2 break-words">“{strategy.note}”</p>}
                         </div>
                         <div className="flex gap-1 hover-reveal">
+                          {onNote && <button type="button" onClick={() => onNote(strategy)} className="tap-28 px-2 whitespace-nowrap hover:bg-gray-700 rounded text-[10px] text-gray-400 hover:text-white" title="Add or edit a short thesis note (stays in this browser; not in share links)">{strategy.note ? 'Edit note' : 'Add note'}</button>}
                           <button onClick={() => exportToJSON(strategy)} className="p-1.5 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Export to JSON">
                             <Download size={14} />
                           </button>
@@ -3323,7 +3327,10 @@
                 )}
                 <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy}
                   onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved)); document.getElementById('compare-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
-                  onDelete={deleteSavedStrategy} persist={persistStrategies} />
+                  onDelete={deleteSavedStrategy} persist={persistStrategies}
+                  onNote={saved => setDialog({ title: 'Thesis note', message: `Why this trade, exit plan, what would change your mind (${saved.name}). Up to 280 characters; leave empty to remove.`, input: true, initial: saved.note || '', confirmLabel: 'Save note',
+                    validate: v => (v.length > 280 ? `Keep it to 280 characters (now ${v.length}).` : null),
+                    onOk: v => setSavedStrategies(prev => prev.map(s => { if (s.id !== saved.id) return s; const { note, ...rest } = s; const t = v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim(); return t ? { ...rest, note: t } : rest; })) })} />
               </div>
 
               <div className="lg:col-span-7 space-y-6">
