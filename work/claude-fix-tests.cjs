@@ -1103,6 +1103,12 @@ test('AR82 days slider shows the calendar date it points at',()=>{
 test('AR83 what-if days field shows its calendar date',()=>{
   const lab=slice('            <label>Days from now<NumberField aria-label="What-if days from now"','</label>');assert(html.includes('<span data-testid="whatif-date" className="block text-[10px] text-gray-400 mt-0.5">{simDateLabel(days)}</span></label>'));assert(lab.length>0);});
 
+test('AR84 payoff chart has a text alternative with its key figures',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR84: a text alternative','      // AR82: the calendar date')+';globalThis.ca=chartAltText;',ctx);
+  assert.equal(ctx.ca({maxProfit:664,maxLoss:-1586,breakevens:[420.86,479.14]},450,0,0),'Payoff chart. At first expiry: max profit $664.00, max loss -$1,586.00, breakevens $420.86 and $479.14. Spot $450.00. Dashed curve: modeled P/L 0 days from now, IV +0 points.');
+  assert(ctx.ca({maxProfit:'Unlimited',maxLoss:-300,breakevens:[]},100,1,-5).includes('max profit unlimited, max loss -$300.00, no breakeven. Spot $100.00. Dashed curve: modeled P/L 1 day from now, IV -5 points.'));
+  assert(html.includes('role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment)'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

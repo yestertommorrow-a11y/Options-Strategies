@@ -1773,6 +1773,12 @@
           return { day: d, breakevens: out.map(v => Math.round(v * 100) / 100) };
         });
       };
+      // AR84: a text alternative for the payoff chart (screen readers): the key figures it draws.
+      const chartAltText = (metrics, spot, days, ivShift) => {
+        const money = v => (v === 'Unlimited' ? 'unlimited' : formatCurrency(v));
+        const be = metrics.breakevens.length ? `breakevens ${metrics.breakevens.map(formatCurrency).join(' and ')}` : 'no breakeven';
+        return `Payoff chart. At first expiry: max profit ${money(metrics.maxProfit)}, max loss ${money(metrics.maxLoss)}, ${be}. Spot ${formatCurrency(spot)}. Dashed curve: modeled P/L ${days} day${days === 1 ? '' : 's'} from now, IV ${ivShift >= 0 ? '+' : ''}${ivShift} points.`;
+      };
       // AR82: the calendar date the days slider points at ("Dec 14"), so T+N reads as a date.
       const simDateLabel = (days, now = Date.now(), { locale, timeZone } = {}) =>
         new Date(now + days * 86400000).toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone });
@@ -2133,7 +2139,7 @@
               </div>
             </div>
             <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'h-[calc(100vh-180px)]' : 'h-[400px]'}`}
-              ref={plotRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
+              ref={plotRef} role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment) : 'Payoff chart (no legs)'} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
               onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} style={{ touchAction: 'pan-y' }}>
               {isDragging && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
