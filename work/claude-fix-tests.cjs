@@ -999,6 +999,10 @@ test('AR68 copy summary adds breakevens over time when supplied; unchanged other
   assert.equal(lines[3],'Breakevens over time: T+0 $95.50 / $104.00; T+30 none');assert(lines[4].includes('not investment advice'));
   assert(html.includes('beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice))'));});
 
+test('AR69 scenario grid: sticky spot-move column on narrow screens; today-at-spot cell outlined',()=>{
+  assert(html.includes('.lab-grid tbody th, .lab-grid thead th:first-child { position:sticky; left:0;'));assert(/\.lab-grid tbody th[^}]*background:#/.test(html),'opaque so values do not show through');
+  assert(html.includes("className={r.move===0&&i===0?'lab-now':undefined}"));assert(html.includes('.lab-grid td.lab-now { outline:2px solid'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
