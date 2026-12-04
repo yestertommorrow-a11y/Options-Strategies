@@ -899,6 +899,18 @@ test('AR56 early assignment watch: short ITM options with little time value or <
   assert.equal(ctx.ar([L({action:'Buy',strike:130})],100,model).length,0,'long options never flagged');
   assert(html.includes('aria-label="Early assignment watch"'));});
 
+test('AR57 exit plan: nearest crossings of the simulated curve with 50% target and 50% stop',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR57: exit-plan prices','      // AR50: chart zoom presets.')+';globalThis.ep={levelCrossings,exitPlanText};',ctx);
+  const pts=[80,90,100,110,120].map(price=>({price,currentPL:400-Math.abs(price-100)*40})); // tent: 400 at 100, -400 at 80/120
+  const c=ctx.ep.levelCrossings(pts,100,200);assert.equal(c.below,95);assert.equal(c.above,105);
+  const s=ctx.ep.levelCrossings(pts,100,-200);assert.equal(s.below,85);assert.equal(s.above,115);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ep.levelCrossings(pts,100,1000))),{below:null,above:null});
+  assert.equal(ctx.ep.exitPlanText(pts,100,{maxProfit:400,maxLoss:-400},3),'Exit plan on the T+3 curve: +$200.00 (50% of max profit) at $95.00 or $105.00; -$200.00 (50% of max loss) at $85.00 or $115.00.');
+  assert(ctx.ep.exitPlanText(pts,100,{maxProfit:'Unlimited',maxLoss:-400},0).startsWith('Exit plan on the T+0 curve: -$200.00'));
+  assert.equal(ctx.ep.exitPlanText(pts,100,{maxProfit:'Unlimited',maxLoss:'Unlimited'},0),null);
+  assert(ctx.ep.exitPlanText(pts,100,{maxProfit:4000,maxLoss:-400},0).includes('not reached at any charted price on this curve'));
+  assert(html.includes('data-testid="exit-plan"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

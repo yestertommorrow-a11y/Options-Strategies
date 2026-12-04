@@ -1688,6 +1688,26 @@
         const pl = x => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, horizon, 0), 0);
         return { move, lo, hi, daysLeft, sigma, plLo: pl(lo), plHi: pl(hi) };
       };
+      // AR57: exit-plan prices. Where the simulated (amber) curve crosses a P/L level, nearest to spot on
+      // each side, by linear interpolation between chart points.
+      const levelCrossings = (points, spot, level, key = 'currentPL') => {
+        const xs = [];
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1][key] - level, b = points[i][key] - level;
+          if (!Number.isFinite(a) || !Number.isFinite(b) || a === b || a * b > 0) continue;
+          xs.push(points[i - 1].price + (points[i].price - points[i - 1].price) * (a / (a - b)));
+        }
+        const below = xs.filter(x => x < spot), above = xs.filter(x => x >= spot);
+        return { below: below.length ? Math.max(...below) : null, above: above.length ? Math.min(...above) : null };
+      };
+      const exitPlanText = (points, spot, metrics, days, share = 0.5) => {
+        const where = c => (c.below != null && c.above != null ? `at ${formatCurrency(c.below)} or ${formatCurrency(c.above)}`
+          : c.below != null ? `at ${formatCurrency(c.below)}` : c.above != null ? `at ${formatCurrency(c.above)}` : 'not reached at any charted price on this curve');
+        const pct = Math.round(share * 100), out = [];
+        if (typeof metrics.maxProfit === 'number' && metrics.maxProfit > 0) out.push(`+${formatCurrency(metrics.maxProfit * share)} (${pct}% of max profit) ${where(levelCrossings(points, spot, metrics.maxProfit * share))}`);
+        if (typeof metrics.maxLoss === 'number' && metrics.maxLoss < 0) out.push(`${formatCurrency(metrics.maxLoss * share)} (${pct}% of max loss) ${where(levelCrossings(points, spot, metrics.maxLoss * share))}`);
+        return out.length ? `Exit plan on the T+${days} curve: ${out.join('; ')}.` : null;
+      };
       // AR50: chart zoom presets. 'auto' keeps the AR11 strategy-sized range; the others fix the
       // price axis to a share of spot so two strategies can be read at the same scale.
       const CHART_ZOOMS = [['auto', 'Auto'], [0.1, '±10%'], [0.25, '±25%'], [0.5, '±50%']];
@@ -1902,6 +1922,7 @@
         const dragStartRef = useRef(null);
 
         const [zoom, setZoom] = useState('auto');
+        const exitMetrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
         const data = useMemo(() => buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom),
           [legs, stockPrice, simulatedDays, ivAdjustment, zoom]);
 
@@ -2052,6 +2073,8 @@
                   {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
                   {expMove && <ReferenceArea x1={expMove.lo} x2={expMove.hi} fill="#a78bfa" fillOpacity={0.08} stroke="#a78bfa" strokeOpacity={0.3} strokeDasharray="2 4" ifOverflow="hidden" />}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
+                  {typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 && <ReferenceLine y={exitMetrics.maxProfit / 2} stroke="#5eead4" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% target', fill: '#5eead4', fontSize: 10, position: 'insideTopRight' }} />}
+                  {typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0 && <ReferenceLine y={exitMetrics.maxLoss / 2} stroke="#fda4af" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% stop', fill: '#fda4af', fontSize: 10, position: 'insideBottomRight' }} />}
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
                   <Line type="monotone" dataKey="currentPL" name="Theoretical" stroke="#ffc107" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
@@ -2060,6 +2083,7 @@
             </div>
             {showLegs && <div className="flex flex-wrap gap-3 mt-3 text-xs" aria-label="Individual leg legend">{legs.map((leg,i)=><span key={leg.id} style={{color:LEG_COLORS[i%LEG_COLORS.length]}}>━━ Leg {i+1}: {leg.action} {leg.type}{leg.type!==OptionType.Stock ? ` $${leg.strike}` : ''} · T+{simulatedDays}</span>)}</div>}
             <p className="text-xs text-gray-400 text-center mt-3">Teal + profit / rose − loss at first expiry • amber dashed: simulated total P/L</p>
+            {legs.length > 0 && exitPlanText(data, stockPrice, exitMetrics, simulatedDays) && <p data-testid="exit-plan" className="text-xs text-gray-300 text-center mt-1">{exitPlanText(data, stockPrice, exitMetrics, simulatedDays)} Dotted lines mark both levels.</p>}
             {expMove && <p data-testid="expected-move" className="text-xs text-violet-300 text-center mt-1">Violet band: expected move ±{formatCurrency(expMove.move)} ({formatCurrency(expMove.lo)}–{formatCurrency(expMove.hi)}) over {Math.round(expMove.daysLeft)} days at {(expMove.sigma*100).toFixed(1)}% IV, ≈68% under the model • P/L at first expiry at the edges: {formatCurrency(expMove.plLo)} / {formatCurrency(expMove.plHi)}</p>}
             <div className="flex justify-center gap-8 mt-2 text-xs font-bold uppercase tracking-widest">
               <div className="flex items-center gap-2">
