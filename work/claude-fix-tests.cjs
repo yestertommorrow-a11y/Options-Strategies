@@ -813,6 +813,16 @@ test('AR47 install button: shown only when the browser offers install; prompt us
   assert.equal(await ctx.ip(null),'unavailable');assert.equal(await ctx.ip({}),'unavailable');
   assert(html.includes("window.addEventListener('beforeinstallprompt', offer)"));assert(html.includes('{installOffer && <button'));assert(html.includes('setInstallOffer(null);'),'one use');});
 
+test('AR48 copy summary: legs, figures, Greeks, source and a not-advice line as plain text',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const txt=ctx.st({name:'Iron Condor',symbol:'SPY',spot:739.18,source:'Yahoo regular market quote',at:new Date(Date.UTC(2026,11,4)),
+    legs:[{action:'Sell',contracts:1,type:'Call',strike:775,expiry:45,iv:20,price:8.84},{action:'Buy',contracts:1,type:'Stock',strike:0,expiry:0,iv:0,price:739.18}],
+    metrics:{maxProfit:1091,maxLoss:'Unlimited',breakevens:[691.01,786.71],approximate:false},greeks:{delta:-3.07,gamma:-.0062,theta:18.78,vega:-83.78}});
+  const lines=txt.split('\n');assert(lines[0].startsWith('Iron Condor on SPY at $739.18 (Yahoo regular market quote), '));
+  assert.equal(lines[1],'- Sell 1 Call 775 exp 45d (IV 20%) @ $8.84');assert.equal(lines[2],'- Buy 1 x 100 shares @ $739.18');
+  assert.equal(lines[3],'Max profit $1,091.00 · Max loss Unlimited · Breakevens $691.01, $786.71');assert.equal(lines[4],'Delta -3.07 · Gamma -0.0062 · Theta 18.78/day · Vega -83.78/IV pt');
+  assert(lines[5].includes('not investment advice'));assert(html.includes('>Copy summary</button>'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
