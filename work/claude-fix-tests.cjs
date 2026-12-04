@@ -597,7 +597,7 @@ test('AR24 x-axis ticks use the same compact money format as the y-axis ($6,000,
   assert.equal(chartApi().axisCurrency(6000),'$6,000');assert.equal(chartApi().axisCurrency(540),'$540');
   const f=chartApi().axisCurrency;assert.deepEqual([-25000,-5000,0,5000,10000].map(v=>f(v,25000)),['-$25k','-$5k','$0','$5k','$10k'],'one unit per axis');
   assert.equal(f(2500000,2500000),'$2.5M');assert.equal(f(500000,2500000),'$0.5M');
-  assert(html.includes('tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))}'));});
+  assert(html.includes('axisCurrency(v, Math.max(...yTicks.map(Math.abs)))'),'payoff y-axis keeps one unit per axis in dollar mode');});
 
 // ---- autoresearch dec4: new functionality ----
 const featureCtx=()=>{const ctx=baseContext();Object.assign(ctx,{TextEncoder,TextDecoder,btoa,atob});return ctx;};
@@ -1087,6 +1087,12 @@ test('AR80 saved strategy P/L now: same ticker only; aged legs priced at current
   const cp=vm.runInContext('calculateOptionPrice',ctx),v=cp(105,100,10/365,.04,.2,'Call',0);
   assert(Math.abs(ctx.pn(opt,'SPY',105,now)-(v-2)*100)<0.5,'option aged 20d -> 10d left');
   assert(html.includes('symbol={symbol} spot={currentPrice}'));assert(html.includes('data-testid="saved-pl-now"'));});
+
+test('AR81 P/L as % of risk: base is the modeled max loss; unavailable when unlimited',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR81: P/L as a percent of capital at risk','      // AR62: the stock position')+';globalThis.pr={riskBase,pctOfRisk};',ctx);
+  assert.equal(ctx.pr.riskBase({maxLoss:-1586}),1586);assert.equal(ctx.pr.riskBase({maxLoss:'Unlimited'}),null);assert.equal(ctx.pr.riskBase({maxLoss:0}),null);
+  assert.equal(ctx.pr.pctOfRisk(664,1586),'+42%');assert.equal(ctx.pr.pctOfRisk(-1586,1586),'-100%');assert.equal(ctx.pr.pctOfRisk(0.5,1586),'+0.0%');assert.equal(ctx.pr.pctOfRisk(100,1586),'+6.3%');
+  assert(html.includes('tickFormatter={v => (showPct ? pctOfRisk(v, base) :'));assert(html.includes('disabled={base == null} onClick={() => setPctMode(m => !m)}'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);

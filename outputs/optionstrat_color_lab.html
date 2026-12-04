@@ -1773,6 +1773,10 @@
           return { day: d, breakevens: out.map(v => Math.round(v * 100) / 100) };
         });
       };
+      // AR81: P/L as a percent of capital at risk (the modeled max loss). Null when the loss is
+      // unlimited or zero, so the chart stays in dollars.
+      const riskBase = metrics => (typeof metrics.maxLoss === 'number' && metrics.maxLoss < 0 ? -metrics.maxLoss : null);
+      const pctOfRisk = (value, base) => `${value > 0 ? '+' : ''}${(Math.round(value / base * 1000) / 10).toFixed(Math.abs(value / base) < 0.1 ? 1 : 0)}%`;
       // AR62: the stock position with the same delta today (shares = position delta), as a straight P/L
       // line through spot, to show where the options gain or lose against plain shares.
       const withStockLine = (points, spot, delta) => points.map(p => ({ ...p, stockPL: Math.round(delta * (p.price - spot) * 100) / 100 }));
@@ -1992,6 +1996,8 @@
 
         const [zoom, setZoom] = useState('auto');
         const exitMetrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
+        const [pctMode, setPctMode] = useState(false);
+        const base = riskBase(exitMetrics), showPct = pctMode && base != null;
         const data = useMemo(() => buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom),
           [legs, stockPrice, simulatedDays, ivAdjustment, zoom]);
 
@@ -2072,6 +2078,8 @@
                   {isFullScreen && <span className="text-tasty-accent ml-2 text-xs font-bold">[100% FOCUS]</span>}
                 </h3>
                 <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                  <button type="button" aria-pressed={showPct} disabled={base == null} onClick={() => setPctMode(m => !m)} title={base == null ? 'Max loss is unlimited, so there is no capital at risk to divide by' : 'Show P/L as a percent of the modeled max loss'}
+                    className="tap-28 px-2 py-1 rounded border border-gray-700 bg-gray-800 text-[11px] text-gray-300 hover:text-white disabled:opacity-40">{showPct ? '% of risk' : '$ P/L'}</button>
                   <button type="button" onClick={resetView} disabled={simulatedDays === 0 && ivAdjustment === 0 && zoom === 'auto' && !showStock && !showLegs} title="Back to today, IV unchanged, automatic range (key: 0)"
                     className="tap-28 px-2 py-1 rounded border border-gray-700 bg-gray-800 text-[11px] text-gray-300 hover:text-white disabled:opacity-40">Reset view</button>
                   <div role="group" aria-label="Chart price range" className="flex rounded border border-gray-700 overflow-hidden text-[11px]">
@@ -2146,10 +2154,10 @@
                   <Area type="linear" dataKey="lossFill" baseValue={0} fill="#f43f5e" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   {showLegs && legs.map((leg,i)=><Line key={leg.id} type="linear" dataKey={`leg${i}`} name={`Leg ${i+1}: ${leg.action} ${leg.type}`} stroke={LEG_COLORS[i%LEG_COLORS.length]} strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={false}/>)}
                   <XAxis dataKey="price" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} domain={['auto', 'auto']} type="number" tickFormatter={axisCurrency} />
-                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
+                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={v => (showPct ? pctOfRisk(v, base) : axisCurrency(v, Math.max(...yTicks.map(Math.abs))))} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
                   {!isDragging && (
                     <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }}
-                      formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />
+                      formatter={(value, name) => [showPct ? `${formatCurrency(value)} (${pctOfRisk(value, base)} of risk)` : formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />
                   )}
                   {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
                   {expMove && <ReferenceArea x1={expMove.lo} x2={expMove.hi} fill="#a78bfa" fillOpacity={0.08} stroke="#a78bfa" strokeOpacity={0.3} strokeDasharray="2 4" ifOverflow="hidden" />}
