@@ -967,6 +967,17 @@ test('AR64 dock highlights the section being read (last top past 40% of the view
   assert.equal(ctx.ad(T(-900,NaN,1800),800),'legs-section','missing section skipped');
   assert(html.includes("aria-current={active === id ? 'location' : undefined}"));assert(html.includes("window.addEventListener('scroll', onScroll, { passive: true })"));});
 
+test('AR65 breakevens over time: today, halfway and first expiry, found by sign change + bisection',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR65: breakevens of the modeled','      // AR62: the stock position')+';globalThis.bt=breakevensOverTime;',ctx);
+  const legs=[{type:'Call',expiry:30}];
+  // a tent that narrows with time: P/L = 100 - |x-100| * (1 + d/10) * 10
+  const pl=(x,d)=>100-Math.abs(x-100)*(1+d/10)*10;
+  const rows=ctx.bt(legs,100,.2,pl);assert.deepEqual(rows.map(r=>r.day),[0,15,30]);
+  assert.deepEqual([...rows[0].breakevens],[90,110]);assert.deepEqual([...rows[1].breakevens],[96,104]);assert.deepEqual([...rows[2].breakevens],[97.5,102.5]);
+  assert.deepEqual([...ctx.bt(legs,100,.2,()=>5)[0].breakevens],[],'no crossing');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.bt([{type:'Stock',expiry:0}],100,.2,pl))),[]);
+  assert(html.includes('aria-label="Breakevens over time"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
