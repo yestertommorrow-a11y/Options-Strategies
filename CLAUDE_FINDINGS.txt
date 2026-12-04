@@ -756,6 +756,18 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         Ignored while typing, in dialogs or with Ctrl/Cmd/Alt.
    AR34 Mobile: provenance and pricing panels start collapsed below lg with a one-line summary
         (load and ticker warnings stay outside the collapsible part); open on laptops.
+   AR35 Time decay: the day a 50% of max profit target is reached if spot and IV hold
+        (interpolated, marked on the chart; none when unlimited or never reached).
+   AR36 Greeks by leg: expandable table; rows sum to the position totals.
+   AR37 What-if presets: -1 sigma / spot / +1 sigma at first expiry, and IV -10 tomorrow.
+   AR38 Recent tickers: one-tap chips for tickers that loaded live this session (memory only).
+        Verified live: SPY -> QQQ -> chip back to SPY.
+   AR39 Touch: a sideways swipe on the payoff chart moves time (8 px per day); vertical swipes
+        keep scrolling (touch-action: pan-y). Verified with synthetic touch events.
+   AR40 Summary: breakeven distance from spot in percent.
+   AR41 Trade comparison: A vs B P/L overlay across prices, same model as the table (checked at
+        -10/0/+10%). Colors #a855f7 / #10b981 pass the dataviz palette validator on the dark
+        surface; A is also dashed so identity is not color alone.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
