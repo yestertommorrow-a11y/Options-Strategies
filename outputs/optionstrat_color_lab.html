@@ -2206,6 +2206,27 @@
       /* ================================================================
          MAIN APP
          ================================================================ */
+      // AR27: phones and tablets get a dock with the strategy's max profit / loss and jumps to the sections
+      // that sit far apart in the single-column layout. Hidden at lg and up, where both columns are visible.
+      const DOCK_SECTIONS = [['legs-section', 'Legs'], ['chart-section', 'Chart'], ['scenario-section', 'Scenarios']];
+      const dockFigures = metrics => ({
+        profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
+        loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
+      });
+      const MobileDock = ({ legs }) => {
+        const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
+        const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return (
+          <nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-tasty-panel/95 backdrop-blur border-t border-gray-700 px-3 pt-2 flex items-center gap-2 text-xs" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+            <div className="flex-1 min-w-0 font-mono leading-tight">
+              <div className="truncate"><span className="text-gray-400">Max profit </span><span className="text-tasty-accent">{f.profit}</span></div>
+              <div className="truncate"><span className="text-gray-400">Max loss </span><span className="text-tasty-danger">{f.loss}</span></div>
+            </div>
+            {DOCK_SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)} className="tap-28 px-2.5 py-2 rounded bg-gray-800 text-gray-100 font-semibold">{label}</button>)}
+          </nav>
+        );
+      };
+
       const App = () => {
         // --- Core state ---
         const [symbol, setSymbol] = useState('SPY');
@@ -2736,7 +2757,7 @@
         }, [legs, currentPrice]);
 
         return (
-          <div className="min-h-screen bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
+          <div className="min-h-screen pb-20 lg:pb-0 bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
             {/* M3: sticky only from md up; on phones the ~140px header would cover a sixth of the screen. */}
             <header className="border-b border-gray-800 bg-tasty-dark p-4 md:sticky md:top-0 z-40 shadow-md">
               <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
@@ -2844,7 +2865,7 @@
                 <section className="lab-panel"><p className="lab-kicker">Shared pricing & costs</p><div className="grid grid-cols-2 gap-3 mt-3">
                   {[['rate','Annual interest %',100,-10,100],['dividend','Annual dividend yield %',100,0,100],['commission','Option commission $ / contract / side',1,0,100],['stockCommission','Stock commission $ / share / side',1,0,10],['slippage','Slippage $ / share / side',1,0,100]].map(([key,label,scale,min,max])=><label key={key} className="text-xs text-gray-300">{label}<NumberField aria-label={label} invalidHint={`Enter a number from ${min} to ${max}`} value={Number((model[key]*scale).toFixed(6))} onCommit={raw=>{const value=Number(raw);if(!(Number.isFinite(value)&&value>=min&&value<=max))return false;setModel(m=>({...m,[key]:value/scale}));setCodeVerified(false);}} className="block w-full mt-1 p-2 rounded bg-gray-900 border border-gray-600"/></label>)}
                 </div><p className="text-xs text-gray-400 mt-3">Continuous dividend yield affects option valuation; stock dividend cashflows are excluded. P/L subtracts entry + closing commissions and slippage, including at expiry. Entry premiums stay fixed when assumptions change. Entry debit/credit excludes fees. Generated code must be checked against these assumptions.</p></section>
-                <div className="flex flex-wrap gap-3"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40">Copy share link</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
+                <div id="legs-section" className="flex flex-wrap gap-3 scroll-mt-4"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40">Copy share link</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
                 <StrategyBuilder legs={legs} setLegs={(next) => { setLegs(next); setStrategyType(StrategyTemplate.Custom); }} stockPrice={currentPrice}
                   onDeltaHedge={handleDeltaHedge} onSave={saveCurrentStrategy}
                   onSyncChain={syncLegsToChain}
@@ -2886,10 +2907,10 @@
               </div>
 
               <div className="lg:col-span-7 space-y-6">
-                <StrategySummary legs={legs} />
-                <ChartViz legs={legs} stockPrice={currentPrice} />
+                <div id="chart-section" className="space-y-6 scroll-mt-4"><StrategySummary legs={legs} />
+                <ChartViz legs={legs} stockPrice={currentPrice} /></div>
                 <StrategyGreeks legs={legs} stockPrice={currentPrice} />
-                <ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} />
+                <div id="scenario-section" className="scroll-mt-4"><ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} /></div>
                 <TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/>
                 <p className="text-xs text-gray-400">Probability analysis is intentionally unavailable pending independent validation of distribution assumptions and calendar behavior.</p>
 
@@ -2952,6 +2973,7 @@
                 )}
               </div>
             </main>
+            <MobileDock legs={legs} />
 
             {/* Governance & verification modals */}
             {dialog && <AppDialog key={dialog.title} spec={dialog} onClose={() => setDialog(null)} />}

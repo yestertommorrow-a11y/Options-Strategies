@@ -623,6 +623,14 @@ test('AR26 expected-move band: 1-sigma range to first expiry, P/L at its edges, 
   const far={...call,expiry:400,iv:90};assert(Math.abs(ctx.em([call,far],100).sigma-.2)<1e-12,'uses nearest-expiry legs');
   assert(html.includes('<ReferenceArea x1={expMove.lo} x2={expMove.hi}'));assert(html.includes('data-testid="expected-move"'));});
 
+test('AR27 mobile dock: max profit / loss and jumps to every section it names, hidden on large screens',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const DOCK_SECTIONS','      const MobileDock')+';globalThis.dock={DOCK_SECTIONS,dockFigures};',ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.dock.dockFigures({maxProfit:1091,maxLoss:-2604}))),{profit:'$1,091.00',loss:'-$2,604.00'});
+  assert.equal(ctx.dock.dockFigures({maxProfit:'Unlimited',maxLoss:-500}).profit,'Unlimited');
+  for(const [id] of ctx.dock.DOCK_SECTIONS)assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1,'one target '+id);
+  assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} />'));
+  assert(html.includes('min-h-screen pb-20 lg:pb-0'),'content is not hidden behind the dock');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
