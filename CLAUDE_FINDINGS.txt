@@ -816,6 +816,10 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR70 BUG FIX: the Long Put template built a long call (no case in the template switch).
         Added Collar, Cash-Secured Put and Butterfly (Call) templates; a check now fails if any
         template falls through to the default.
+   AR71 Template picker: one line per template (market view and risk shape; not advice).
+   AR72 Legs toolbar compact on phones (144 px -> 80 px at 375 px); full names stay as labels.
+   AR73 Whole-position tools fold on phones (178 px -> 32 px); the assignment watch stays out.
+   AR74 Greeks by leg: sticky leg column when the table scrolls sideways.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT

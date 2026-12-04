@@ -33,7 +33,9 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
   and can reorder legs; the chart can overlay the same-delta stock line. The phone dock marks
   the section you are reading; reduced-motion settings are respected.
 - Breakevens over time under the chart (also in Copy summary); keyboard keys for the chart's
-  day and IV sliders; Collar, Cash-Secured Put and Call Butterfly templates.
+  day and IV sliders; Collar, Cash-Secured Put and Call Butterfly templates, each template with
+  a one-line description. On phones the toolbars are compact and wide tables keep their first
+  column in view.
 - Phones: a bottom dock with max profit / loss and jumps to Legs / Chart / Scenarios,
   collapsible info panels, compact one-line legs, swipe the chart sideways to move time,
   recent-ticker chips. Laptops: Print / PDF report. Laptops: keyboard shortcuts (`/`, `L`, `C`, `S`, `?`, Ctrl+Z).
