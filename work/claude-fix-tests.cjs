@@ -642,6 +642,18 @@ test('AR28 what-if: P/L at a target price/day/IV, per-leg split, return on max r
   assert.equal(ctx.wi.legLabel(legs[0]),'Buy 1 Call 100 · 30d');
   assert(html.includes('{legs.length > 0 && <WhatIfPanel legs={legs} stockPrice={stockPrice} />}'));assert(html.includes('aria-label="What-if days from now" inputMode="numeric"'),'mobile numeric keypad');});
 
+test('AR29 whole-position tools: size x2 / half keep premiums; strike shift moves every option and reprices',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR29: whole-position edits','      const StrategyBuilder')+';globalThis.pos={strikeStep,canHalve,scaleLegs,canShift,shiftStrikes};',ctx);const P=ctx.pos;
+  const legs=[{id:'a',type:'Put',action:'Buy',strike:405,expiry:45,iv:20,price:.71,contracts:2,premiumSource:'CBOE'},{id:'b',type:'Call',action:'Sell',strike:472.5,expiry:45,iv:20,price:5.38,contracts:4},{id:'s',type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:450,contracts:1}];
+  const d=P.scaleLegs(legs,2);assert.deepEqual(d.map(l=>l.contracts),[4,8,2]);assert.deepEqual(d.map(l=>l.price),legs.map(l=>l.price),'premiums kept');
+  assert.equal(P.canHalve(legs),false,'stock lot of 1 cannot halve');assert.equal(P.canHalve(legs.slice(0,2)),true);assert.deepEqual(P.scaleLegs(legs.slice(0,2),.5).map(l=>l.contracts),[1,2]);
+  assert.equal(P.strikeStep(738),5);assert.equal(P.strikeStep(150),1);assert.equal(P.strikeStep(12),.5);
+  const m={rate:.05,dividend:0};const up=P.shiftStrikes(legs,5,450,m);assert.deepEqual(up.map(l=>l.strike),[410,477.5,0]);assert.strictEqual(up[2],legs[2],'stock untouched');
+  ctx.m=m;assert.equal(up[0].price,parseFloat(vm.runInContext('calculateOptionPrice(450,410,45/365,.05,.2,"Put",0)',ctx).toFixed(2)));assert.equal(up[0].premiumSource,'Theoretical model');
+  assert(up[0].price>legs[0].price,'higher put strike costs more');
+  assert.equal(P.canShift([{type:'Put',strike:3}],-5),false);assert.equal(P.canShift([legs[2]],5),false);
+  assert(html.includes('aria-label="Adjust whole position"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

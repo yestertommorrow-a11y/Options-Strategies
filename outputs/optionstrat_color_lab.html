@@ -1922,6 +1922,18 @@
         );
       };
 
+      // AR29: whole-position edits. Scaling keeps entry premiums (same trade, more or fewer contracts);
+      // shifting strikes reprices each moved option with the model, because its old premium no longer applies.
+      const strikeStep = spot => (spot >= 200 ? 5 : spot >= 25 ? 1 : 0.5);
+      const canHalve = legs => legs.length > 0 && legs.every(l => l.contracts >= 2 && Number.isInteger(l.contracts / 2));
+      const scaleLegs = (legs, factor) => legs.map(l => ({ ...l, contracts: Math.max(0.01, Math.round(l.contracts * factor * 100) / 100) }));
+      const canShift = (legs, delta) => legs.some(l => l.type !== OptionType.Stock) && legs.every(l => l.type === OptionType.Stock || l.strike + delta > 0);
+      const shiftStrikes = (legs, delta, spot, model) => legs.map(l => {
+        if (l.type === OptionType.Stock) return l;
+        const strike = Math.round((l.strike + delta) * 100) / 100;
+        return { ...l, strike, premiumSource: 'Theoretical model', quoteTimestamp: null,
+          price: parseFloat(calculateOptionPrice(spot, strike, l.expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
+      });
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
         const addLeg = () => {
           const newLeg = {
@@ -2001,6 +2013,17 @@
                 </div>
               </div>
             </div>
+            {legs.length > 0 && (() => {
+              const step = strikeStep(stockPrice);
+              const btn = 'tap-28 px-2.5 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-100 font-semibold disabled:opacity-40';
+              return <div className="flex flex-wrap items-center gap-2 -mt-3 mb-4 text-xs" role="group" aria-label="Adjust whole position">
+                <span className="text-gray-400 mr-1">Whole position:</span>
+                <button type="button" className={btn} onClick={() => setLegs(scaleLegs(legs, 2))} title="Double every leg's quantity (entry premiums kept)">Size ×2</button>
+                <button type="button" className={btn} disabled={!canHalve(legs)} onClick={() => setLegs(scaleLegs(legs, 0.5))} title="Halve every leg's quantity (needs even quantities)">Size ½</button>
+                <button type="button" className={btn} disabled={!canShift(legs, -step)} onClick={() => setLegs(shiftStrikes(legs, -step, stockPrice, model))} title="Move every option strike down and reprice with the model">Strikes −{step}</button>
+                <button type="button" className={btn} disabled={!canShift(legs, step)} onClick={() => setLegs(shiftStrikes(legs, step, stockPrice, model))} title="Move every option strike up and reprice with the model">Strikes +{step}</button>
+              </div>;
+            })()}
             {/* Leg editor layout follows the width of THIS panel (container query), not the window:
                 the panel is only ~40% wide on desktop, where a 12-column row left Qty and Price
                 about 30px wide. Every field has its own visible label at every size. */}
