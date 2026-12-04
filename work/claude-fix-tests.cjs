@@ -184,11 +184,12 @@ test('S1 loadSavedStrategy applies the aged legs and sets the notice',()=>{const
 
 // ---- S5 (undo history) ----
 const legsSrc=slice('        const rawLegsRef=useRef','        const [compareSnapshot');
+const ar58Steps=slice('      // AR58: undo / redo as pure steps','      // AR47: keep the browser');
 const undoHarness=()=>{const ctx=vm.createContext({});const st={raw:[],history:[],type:null};
-  Object.assign(ctx,{useRef:v=>({current:v}),setRawLegs:v=>{st.raw=v},setCodeVerified:()=>{},setStrategyType:t=>{st.type=t},StrategyTemplate:{Custom:'Custom'},
+  Object.assign(ctx,{useRef:v=>({current:v}),useState:v=>[v,()=>{}],setFuture:()=>{},setRawLegs:v=>{st.raw=v},setCodeVerified:()=>{},setStrategyType:t=>{st.type=t},StrategyTemplate:{Custom:'Custom'},
     setHistory:v=>{st.history=typeof v==='function'?v(st.history):v;ctx.__h=st.history;}});
   // `history` is read from scope by undo(); keep it pointed at the latest state, as a re-render would.
-  vm.runInContext(`(function(){Object.defineProperty(globalThis,'history',{get:()=>globalThis.__h||[],configurable:true});${legsSrc};globalThis.api={setLegs,replaceLegs,undo};})()`,ctx);ctx.__h=[];return {api:ctx.api,st};};
+  vm.runInContext(`(function(){Object.defineProperty(globalThis,'history',{get:()=>globalThis.__h||[],configurable:true});${ar58Steps};${legsSrc};globalThis.api={setLegs,replaceLegs,undo};})()`,ctx);ctx.__h=[];return {api:ctx.api,st};};
 test('S5 a handler created once records the real previous legs (no stale closure)',()=>{const {api,st}=undoHarness();const handler=api.setLegs;
   handler(['A']);handler(['A','B']);assert.deepEqual(st.history,[[],['A']]);assert.deepEqual(st.raw,['A','B']);});
 test('S5 functional updates apply to current legs',()=>{const {api,st}=undoHarness();api.setLegs(p=>[...p,'x']);api.setLegs(p=>[...p,'y']);assert.deepEqual(st.raw,['x','y']);assert.equal(st.history.length,2);});
@@ -910,6 +911,16 @@ test('AR57 exit plan: nearest crossings of the simulated curve with 50% target a
   assert.equal(ctx.ep.exitPlanText(pts,100,{maxProfit:'Unlimited',maxLoss:'Unlimited'},0),null);
   assert(ctx.ep.exitPlanText(pts,100,{maxProfit:4000,maxLoss:-400},0).includes('not reached at any charted price on this curve'));
   assert(html.includes('data-testid="exit-plan"'));});
+
+test('AR58 redo: undo/redo round trip, stacks capped at 30, redo dropped after any other change',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR58: undo / redo as pure steps','      // AR47: keep the browser')+';globalThis.ur={undoStep,redoStep};',ctx);
+  let st={past:['a','b'],present:'c',future:[]};
+  st=ctx.ur.undoStep(st);assert.deepEqual(JSON.parse(JSON.stringify(st)),{past:['a'],present:'b',future:['c']});
+  st=ctx.ur.undoStep(st);assert.equal(st.present,'a');assert.deepEqual([...st.future],['c','b']);assert.equal(ctx.ur.undoStep(st),null);
+  st=ctx.ur.redoStep(st);assert.equal(st.present,'b');st=ctx.ur.redoStep(st);assert.equal(st.present,'c');assert.equal(ctx.ur.redoStep(st),null);
+  const big={past:Array.from({length:30},(_,i)=>i),present:99,future:[]};assert.equal(ctx.ur.redoStep({...big,future:[1]}).past.length,30);
+  assert(html.includes('const canRedo=future.length>0&&rawLegs===futureBase.current;'),'stale redo dropped');
+  assert(html.includes('onClick={redo} disabled={!canRedo}'));assert(html.includes("((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey))"));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
