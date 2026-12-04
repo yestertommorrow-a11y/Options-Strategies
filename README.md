@@ -20,6 +20,14 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
   slippage. Entry premiums stay fixed when assumptions change.
 - Data provenance on every leg (market midpoint, model, manual, imported) with timestamps.
 - Save strategies (session only, or opt-in `localStorage`), export/import them as JSON.
+- Share a strategy as a link (the data stays in the link's `#` fragment; nothing is uploaded),
+  or save the payoff chart as a PNG (share sheet on phones).
+- Expected-move band (±1σ to first expiry), a what-if calculator (price, days, IV change), a
+  time-decay chart, and whole-position tools (size ×2 / ½, shift all strikes).
+- Phones: a bottom dock with max profit / loss and jumps to Legs / Chart / Scenarios, and
+  collapsible info panels. Laptops: keyboard shortcuts (`/`, `L`, `C`, `S`, `?`, Ctrl+Z).
+- Installable (Add to Home Screen / Install app) and usable offline after the first visit. Only
+  the app's own files and code libraries are cached, never quotes or tickers.
 - Optional, off-by-default LLM helpers (price lookup and Python code generation) that require
   your own endpoint and human verification.
 
@@ -53,7 +61,7 @@ curl -L -o work/babel.min.cjs https://unpkg.com/@babel/standalone@7.26.0/babel.m
 node run-review-checks.cjs
 ```
 
-The runner compiles the React source, does a mocked render and runs over 150 logic checks
+The runner compiles the React source, does a mocked render and runs over 170 logic checks
 (regression, scenario, priority and review-fix suites). Without a separate Node.js install, VS Code's
 bundled runtime works too: in PowerShell, `$env:ELECTRON_RUN_AS_NODE=1` and then run
 `& "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe" run-review-checks.cjs`. Browser behaviour is not covered by these
@@ -72,6 +80,7 @@ during the review).
 |---|---|
 | `index.html` | GitHub Pages entry; redirects to the app |
 | `outputs/optionstrat_color_lab.html` | The application (single HTML file) |
+| `outputs/manifest.webmanifest`, `outputs/sw.js`, `outputs/icon*` | Install and offline support |
 | `run-review-checks.cjs` | Runs all checks |
 | `work/*.cjs` | Test suites and harnesses |
 | `CLAUDE_FINDINGS.txt` | Review findings, fixes and verification log |

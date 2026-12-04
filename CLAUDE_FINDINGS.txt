@@ -727,6 +727,36 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    still did not. Direct CORS attempts still log console errors by design (direct first, so no
    relay sees the ticker if CORS ever opens). results.tsv (untracked) has one row per experiment.
 
+   AUTORESEARCH ROUND 2 (2026-12-04, branch autoresearch/dec4): new functionality for laptop and
+   mobile, one feature and one new check per commit. Each was also tried in the browser pane
+   (desktop, and 375x812 mobile emulation where layout matters).
+   AR25 Copy share link: the strategy (legs, entry prices, assumptions) travels in the URL
+        fragment (#s=...), which browsers never send to the server. Opening a link validates it
+        exactly like an imported file and does not auto-fetch SPY. Tampered, oversized or
+        malformed links are rejected. Verified: link opened in a new load restored the same legs.
+   AR26 Payoff chart: violet +/-1 sigma expected-move band to first expiry (nearest legs' IV,
+        time and IV sliders applied) with P/L at both edges.
+   AR27 Mobile dock (below lg): max profit / max loss always visible, buttons jump to Legs,
+        Chart and Scenarios. Page gets bottom padding so nothing hides behind it.
+   AR28 Scenario Lab what-if calculator: price, days from now, IV change -> modeled P/L, per-leg
+        split, return on max risk (none when loss is unlimited), past-expiry note.
+   AR29 Whole-position tools: Size x2 / half (premiums kept; half only with even quantities),
+        shift every option strike one step (5 / 1 / 0.5 by spot) and reprice with the model.
+        All undoable.
+   AR30 Time-decay chart: P/L if spot holds from today to first expiry (today, next day, at
+        expiry), single series, crosshair tooltip.
+   AR31 Installable and offline: web manifest, icons, service worker. It caches only the app's
+        own files (network first) and the code-library hosts (cache first); quote, chain and
+        relay requests are never intercepted (tested with each relay URL). Verified: with the
+        local server stopped, a reload still rendered the app, chart and dock. Charter lists it.
+   AR32 Payoff chart PNG export with a caption (spot, T+days, IV shift, date); share sheet on
+        touch devices, download elsewhere. Fixed during testing: duplicate width/height
+        attributes made the wrapped SVG invalid (now covered by the check).
+   AR33 Keyboard shortcuts: / focuses the ticker, L / C / S jump to sections, ? lists them.
+        Ignored while typing, in dialogs or with Ctrl/Cmd/Alt.
+   AR34 Mobile: provenance and pricing panels start collapsed below lg with a one-line summary
+        (load and ticker warnings stay outside the collapsible part); open on laptops.
+
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
 ======================================================================
