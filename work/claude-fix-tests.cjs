@@ -784,6 +784,15 @@ test('AR43 compact legs: one line per leg, tap to edit one at a time, starts com
   assert(html.includes('const [compact, setCompact] = useState(() => !startPanelsOpen());'));assert(html.includes('if (compact && editing !== leg.id) return ('));
   assert(html.includes('aria-pressed={compact}'));assert(html.includes('{compact && <button type="button" onClick={() => setEditing(null)}'));});
 
+test('AR44 roll expiries: every option leg moves by whole days, repriced; stock untouched; limits enforced',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR44: roll every option','      // AR43: compact legs')+';globalThis.re={canShiftExpiry,shiftExpiries};',ctx);
+  const at=Date.UTC(2027,0,15);const legs=[{type:'Put',action:'Sell',strike:440,expiry:30,expiryAt:at,iv:20,price:5,contracts:1,premiumSource:'CBOE'},{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:450,contracts:1}];
+  const m={rate:.05,dividend:0};const r=ctx.re.shiftExpiries(legs,7,450,m);assert.equal(r[0].expiry,37);assert.equal(r[0].expiryAt,at+7*864e5);assert.strictEqual(r[1],legs[1]);
+  ctx.m=m;assert.equal(r[0].price,parseFloat(vm.runInContext('calculateOptionPrice(450,440,37/365,.05,.2,"Put",0)',ctx).toFixed(2)));assert.equal(r[0].premiumSource,'Theoretical model');
+  assert(r[0].price>ctx.re.shiftExpiries(legs,-7,450,m)[0].price,'longer expiry costs more');
+  assert.equal(ctx.re.canShiftExpiry(legs,-7),true);assert.equal(ctx.re.canShiftExpiry([{...legs[0],expiry:5}],-7),false,'cannot roll into the past');assert.equal(ctx.re.canShiftExpiry([legs[1]],7),false,'stock only');
+  assert(html.includes('onClick={() => setLegs(shiftExpiries(legs, 7, stockPrice, model))}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

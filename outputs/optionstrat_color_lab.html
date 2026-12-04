@@ -2149,6 +2149,15 @@
         return { ...l, strike, premiumSource: 'Theoretical model', quoteTimestamp: null,
           price: parseFloat(calculateOptionPrice(spot, strike, l.expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
       });
+      // AR44: roll every option leg's expiry by whole days and reprice with the model (the old premium
+      // belonged to the old expiry). Absolute expiry dates move with it. Stock legs are untouched.
+      const canShiftExpiry = (legs, days) => legs.some(l => l.type !== OptionType.Stock) && legs.every(l => l.type === OptionType.Stock || (l.expiry + days >= 1 && l.expiry + days <= 3650));
+      const shiftExpiries = (legs, days, spot, model) => legs.map(l => {
+        if (l.type === OptionType.Stock) return l;
+        const expiry = Math.round((l.expiry + days) * 100) / 100;
+        return { ...l, expiry, expiryAt: l.expiryAt != null ? l.expiryAt + days * 86400000 : l.expiryAt, premiumSource: 'Theoretical model', quoteTimestamp: null,
+          price: parseFloat(calculateOptionPrice(spot, l.strike, expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
+      });
       // AR43: compact legs (one line per leg; tap to edit one at a time). Starts on for small screens.
       const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
@@ -2242,6 +2251,8 @@
                 <button type="button" className={btn} disabled={!canHalve(legs)} onClick={() => setLegs(scaleLegs(legs, 0.5))} title="Halve every leg's quantity (needs even quantities)">Size ½</button>
                 <button type="button" className={btn} disabled={!canShift(legs, -step)} onClick={() => setLegs(shiftStrikes(legs, -step, stockPrice, model))} title="Move every option strike down and reprice with the model">Strikes −{step}</button>
                 <button type="button" className={btn} disabled={!canShift(legs, step)} onClick={() => setLegs(shiftStrikes(legs, step, stockPrice, model))} title="Move every option strike up and reprice with the model">Strikes +{step}</button>
+                <button type="button" className={btn} disabled={!canShiftExpiry(legs, -7)} onClick={() => setLegs(shiftExpiries(legs, -7, stockPrice, model))} title="Move every option expiry 7 days earlier and reprice with the model">Expiry −7d</button>
+                <button type="button" className={btn} disabled={!canShiftExpiry(legs, 7)} onClick={() => setLegs(shiftExpiries(legs, 7, stockPrice, model))} title="Move every option expiry 7 days later and reprice with the model">Expiry +7d</button>
               </div>;
             })()}
             {/* Leg editor layout follows the width of THIS panel (container query), not the window:
