@@ -2266,6 +2266,16 @@
         return { ...l, expiry, expiryAt: l.expiryAt != null ? l.expiryAt + days * 86400000 : l.expiryAt, premiumSource: 'Theoretical model', quoteTimestamp: null,
           price: parseFloat(calculateOptionPrice(spot, l.strike, expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
       });
+      // AR59: the calendar date behind a leg's DTE (its recorded expiry date, else today + DTE), with a
+      // weekend flag because listed options expire on trading days.
+      const expiryDateLabel = (leg, now = Date.now(), { locale, timeZone } = {}) => {
+        if (!leg || leg.type === OptionType.Stock || !Number.isFinite(leg.expiry)) return null;
+        const at = typeof leg.expiryAt === 'number' ? leg.expiryAt : now + leg.expiry * 86400000;
+        const d = new Date(at);
+        const text = d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone });
+        const dow = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(d);
+        return { text, weekend: dow === 'Sat' || dow === 'Sun' };
+      };
       // AR43: compact legs (one line per leg; tap to edit one at a time). Starts on for small screens.
       const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
@@ -2413,6 +2423,7 @@
                     <label className="leg-field">
                       <span className="leg-label" title="Days to expiry">DTE</span>
                       <NumberField aria-label={`Leg ${legIndex + 1} days to expiry`} value={leg.expiry} disabled={isStock} onCommit={(v) => updateLeg(leg.id, 'expiry', v)} className={field + off} />
+                      {(() => { const e = expiryDateLabel(leg); return e && <span data-testid="expiry-date" className={`text-[10px] mt-0.5 ${e.weekend ? 'text-amber-300' : 'text-gray-400'}`} title={e.weekend ? 'Falls on a weekend; listed options expire on trading days' : 'Expiry date'}>{e.text}{e.weekend ? ' · weekend' : ''}</span>; })()}
                     </label>
                     <label className="leg-field">
                       <span className="leg-label" title="Strike price">Strike</span>

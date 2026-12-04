@@ -922,6 +922,15 @@ test('AR58 redo: undo/redo round trip, stacks capped at 30, redo dropped after a
   assert(html.includes('const canRedo=future.length>0&&rawLegs===futureBase.current;'),'stale redo dropped');
   assert(html.includes('onClick={redo} disabled={!canRedo}'));assert(html.includes("((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey))"));});
 
+test('AR59 expiry date label: recorded date wins, else today + DTE; weekends flagged; stock has none',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR59: the calendar date behind','      // AR43: compact legs')+';globalThis.ed=expiryDateLabel;',ctx);
+  const now=Date.UTC(2026,11,4,15),o={locale:'en-US',timeZone:'UTC'};
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ed({type:'Call',expiry:42},now,o))),{text:'Fri, Jan 15, 2027',weekend:false});
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ed({type:'Put',expiry:1},now,o))),{text:'Sat, Dec 5, 2026',weekend:true});
+  assert.equal(ctx.ed({type:'Put',expiry:99,expiryAt:Date.UTC(2026,11,18,21)},now,o).text,'Fri, Dec 18, 2026','recorded date wins');
+  assert.equal(ctx.ed({type:'Stock',expiry:0},now,o),null);
+  assert(html.includes('data-testid="expiry-date"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
