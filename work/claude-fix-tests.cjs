@@ -978,6 +978,11 @@ test('AR65 breakevens over time: today, halfway and first expiry, found by sign 
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.bt([{type:'Stock',expiry:0}],100,.2,pl))),[]);
   assert(html.includes('aria-label="Breakevens over time"'));});
 
+test('AR66 chart legend lists optional series: same-delta stock and 50% target / stop',()=>{
+  const leg=slice('            <div aria-label="Chart legend"','          </>');
+  assert(leg.includes('{showStock && <div className="flex items-center gap-2" data-testid="legend-stock">'));assert(leg.includes('strokeDasharray="8 3 2 3"'),'same dash as the line');
+  assert(leg.includes('data-testid="legend-exit"'));assert(leg.includes('strokeDasharray="1 4"'));assert(leg.includes('flex-wrap'),'wraps on phones');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
