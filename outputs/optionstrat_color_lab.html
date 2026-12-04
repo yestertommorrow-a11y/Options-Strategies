@@ -2170,6 +2170,29 @@
       const strikeStep = spot => (spot >= 200 ? 5 : spot >= 25 ? 1 : 0.5);
       const canHalve = legs => legs.length > 0 && legs.every(l => l.contracts >= 2 && Number.isInteger(l.contracts / 2));
       const scaleLegs = (legs, factor) => legs.map(l => ({ ...l, contracts: Math.max(0.01, Math.round(l.contracts * factor * 100) / 100) }));
+      // AR52: size the whole position to a risk budget. Keeps the leg ratio (quantities divided by
+      // their common factor), takes as many whole units as fit, and re-checks the modeled max loss.
+      const sizeToRisk = (legs, budget, metricsFn = calculateStrategyMetrics) => {
+        if (!legs.length) return { error: 'Add legs first.' };
+        if (!(budget > 0)) return { error: 'Enter a budget above $0.' };
+        if (!legs.every(l => Number.isInteger(l.contracts) && l.contracts > 0)) return { error: 'Quantities must be whole numbers.' };
+        const m = metricsFn(legs);
+        if (m.maxLoss === 'Unlimited') return { error: 'Max loss is unlimited, so no size fits a budget. Add a protective leg first.' };
+        const loss = -m.maxLoss;
+        if (!(loss > 0)) return { error: 'This position has no modeled loss to size against.' };
+        const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+        const g = legs.reduce((acc, l) => gcd(acc, l.contracts), 0);
+        const unitLoss = loss / g;
+        let n = Math.floor(budget / unitLoss + 1e-9);
+        if (n < 1) return { error: `One unit of this position risks ${formatCurrency(unitLoss)}, more than ${formatCurrency(budget)}.` };
+        const build = k => legs.map(l => ({ ...l, contracts: (l.contracts / g) * k }));
+        while (n >= 1) {
+          const sized = build(n), risk = -metricsFn(sized).maxLoss;
+          if (risk <= budget + 0.005) return { legs: sized, units: n, risk };
+          n--;
+        }
+        return { error: `One unit of this position risks more than ${formatCurrency(budget)}.` };
+      };
       const canShift = (legs, delta) => legs.some(l => l.type !== OptionType.Stock) && legs.every(l => l.type === OptionType.Stock || l.strike + delta > 0);
       const shiftStrikes = (legs, delta, spot, model) => legs.map(l => {
         if (l.type === OptionType.Stock) return l;
@@ -2189,6 +2212,7 @@
       // AR43: compact legs (one line per leg; tap to edit one at a time). Starts on for small screens.
       const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
+        const [sizeNote, setSizeNote] = useState(null);
         const addLeg = () => {
           const newLeg = {
             id: Math.random().toString(36).substr(2, 9),
@@ -2281,6 +2305,10 @@
                 <button type="button" className={btn} disabled={!canShift(legs, step)} onClick={() => setLegs(shiftStrikes(legs, step, stockPrice, model))} title="Move every option strike up and reprice with the model">Strikes +{step}</button>
                 <button type="button" className={btn} disabled={!canShiftExpiry(legs, -7)} onClick={() => setLegs(shiftExpiries(legs, -7, stockPrice, model))} title="Move every option expiry 7 days earlier and reprice with the model">Expiry −7d</button>
                 <button type="button" className={btn} disabled={!canShiftExpiry(legs, 7)} onClick={() => setLegs(shiftExpiries(legs, 7, stockPrice, model))} title="Move every option expiry 7 days later and reprice with the model">Expiry +7d</button>
+                <label className="flex items-center gap-1 text-gray-300" title="Resize every leg (same ratio) so the modeled max loss fits this budget">Risk budget $
+                  <NumberField aria-label="Risk budget in dollars" invalidHint="Enter a budget above 0" value={null} placeholder="e.g. 1000" className="w-24 bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs font-mono"
+                    onCommit={v => { const r = sizeToRisk(legs, Number(v)); if (r.error) { setSizeNote(r.error); return; } setLegs(r.legs); setSizeNote(`Sized to ${r.units} unit${r.units === 1 ? '' : 's'}: max loss ${formatCurrency(r.risk)} of ${formatCurrency(Number(v))}.`); }} /></label>
+                {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
               </div>;
             })()}
             {/* Leg editor layout follows the width of THIS panel (container query), not the window:

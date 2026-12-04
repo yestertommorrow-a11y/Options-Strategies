@@ -849,6 +849,18 @@ test('AR51 thesis notes: kept through storage/import, cleaned and capped; never 
   const back=ctx.n.decodeShareHash(ctx.n.encodeShareHash({...base,note:'private thesis'}));assert(!('note' in back),'share link excludes notes');
   assert(html.includes('onNote={saved => setDialog('));assert(html.includes('data-testid="saved-note"'));});
 
+test('AR52 size to risk budget: keeps the leg ratio, largest whole size within budget, clear refusals',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR52: size the whole position','      const canShift = ')+';globalThis.sz=sizeToRisk;',ctx);
+  const metrics=legs=>({maxLoss:-legs.reduce((s,l)=>s+l.contracts*l.risk,0)});
+  const legs=[{id:'a',contracts:2,risk:150,type:'Put'},{id:'b',contracts:4,risk:50,type:'Call'}]; // loss 500, ratio 1:2, unit loss 250
+  const r=ctx.sz(legs,1000,metrics);assert.equal(r.units,4);assert.deepEqual(r.legs.map(l=>l.contracts),[4,8]);assert.equal(r.risk,1000);
+  assert.equal(ctx.sz(legs,999,metrics).units,3);assert(ctx.sz(legs,100,metrics).error.includes('$250.00'));
+  assert(ctx.sz(legs,1000,()=>({maxLoss:'Unlimited'})).error.includes('unlimited'));assert(ctx.sz([{contracts:1.5}],1000,metrics).error.includes('whole'));
+  assert(ctx.sz(legs,0,metrics).error);assert(ctx.sz([],1000,metrics).error);
+  // costs that are not linear: the re-check steps down until the modeled loss fits
+  const lumpy=l=>({maxLoss:-(l[0].contracts*100+(l[0].contracts>2?500:0))});assert.equal(ctx.sz([{contracts:1}],700,lumpy).units,2);
+  assert(html.includes('aria-label="Risk budget in dollars"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
