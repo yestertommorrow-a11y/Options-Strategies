@@ -27,6 +27,8 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
   chart (zoom presets), max return on risk, and whole-position tools (size ×2 / ½, size to a
   risk budget, shift all strikes, roll expiries ±7 days). Saved strategies carry an optional
   thesis note and can be compared against the builder. The scenario grid has ±5/20/40% ranges.
+- Plain-language Greeks, an early-assignment watch for short in-the-money options, 50% target /
+  stop levels on the payoff chart, Flip side, and undo / redo for leg edits.
 - Phones: a bottom dock with max profit / loss and jumps to Legs / Chart / Scenarios,
   collapsible info panels, compact one-line legs, swipe the chart sideways to move time,
   recent-ticker chips. Laptops: Print / PDF report. Laptops: keyboard shortcuts (`/`, `L`, `C`, `S`, `?`, Ctrl+Z).

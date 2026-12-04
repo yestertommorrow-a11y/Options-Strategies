@@ -790,6 +790,15 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         through localStorage and JSON import, never written into share links.
    AR52 Whole position: "Risk budget $" sizes every leg (same ratio) to the largest whole size
         whose modeled max loss fits; refuses unlimited-loss positions and fractional quantities.
+   AR53 Saved strategies filter (name, symbol or note; every word must match), with "N of M".
+   AR54 Greeks in plain words: share-equivalent delta, daily decay, vega per IV point and a
+        delta-gamma estimate for a typical one-day move (spot x nearest IV x sqrt(1/365)).
+   AR55 Whole position: Flip side (every Buy <-> Sell, entry prices kept; payoff mirrors).
+   AR56 Early assignment watch: short in-the-money options with under $0.10 time value or
+        5 days or less to expiry are listed under the whole-position tools.
+   AR57 Payoff chart: dotted 50% target / 50% stop lines and the spot prices where the
+        simulated curve reaches them (nearest each side of spot).
+   AR58 Redo for leg edits (button, Ctrl+Y / Ctrl+Shift+Z); redo is dropped after any other change.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
