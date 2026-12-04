@@ -2816,6 +2816,8 @@
                       <div className="flex items-center justify-between mt-3">
                         <div className="text-[10px] text-gray-400 font-mono">
                           {strategy.legs.length} Leg{strategy.legs.length !== 1 ? 's' : ''} • Spot: {formatCurrency(strategy.underlyingPrice)}
+                          {/* AR91: what the trade cost or paid when it was saved */}
+                          <span data-testid="saved-net-entry"> • {(n => (Math.abs(n) < 0.005 ? 'Even' : n < 0 ? `Debit ${formatCurrency(-n)}` : `Credit ${formatCurrency(n)}`))(netEntry(strategy.legs))}</span>
                           {(() => { const pl = savedPLNow(strategy, symbol, spot); return pl == null ? null : <div data-testid="saved-pl-now" className={pl >= 0 ? 'text-tasty-accent' : 'text-tasty-danger'} title="Modeled P/L if closed now at the current spot (saved IVs, aged to today)">Now at {formatCurrency(spot)}: {signedCurrency(pl)}</div>; })()}
                         </div>
                         <button onClick={() => onLoad(strategy)} className="flex items-center gap-1.5 px-3 py-1 bg-tasty-accent hover:bg-tasty-accent/90 text-black text-[10px] font-bold uppercase rounded transition-colors">

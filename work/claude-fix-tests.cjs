@@ -1149,6 +1149,9 @@ test('AR90 sort saved by P/L now: best first, other tickers last (newest first)'
   assert.deepEqual(ctx.sp(list,s=>s.pl).map(s=>s.name),['c','e','a','d','b']);assert.equal(list[0].name,'a','input untouched');
   assert(html.includes('<option value="plNow">P/L now</option>'));assert(html.includes("sortKey === 'plNow' ? sortByPLNow("));});
 
+test('AR91 saved cards show the entry debit / credit',()=>{
+  assert(html.includes("<span data-testid=\"saved-net-entry\"> • {(n => (Math.abs(n) < 0.005 ? 'Even' : n < 0 ? `Debit ${formatCurrency(-n)}` : `Credit ${formatCurrency(n)}`))(netEntry(strategy.legs))}</span>"));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
