@@ -2251,6 +2251,13 @@
         }
         return out;
       };
+      // AR89: how fast time decay builds toward the max profit, at today's theta (theta itself grows
+      // toward expiry, so this is a rough pace). Only for positive theta and a finite max profit.
+      const thetaPace = (theta, maxProfit) => {
+        if (!(theta > 0.005) || typeof maxProfit !== 'number' || !(maxProfit > 0.005)) return null;
+        const pct = theta / maxProfit * 100, days = Math.ceil(maxProfit * 0.5 / theta);
+        return `Time decay earns about ${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}% of the max profit per day; at today's pace, 50% of it in about ${days} day${days === 1 ? '' : 's'} if price and IV hold.`;
+      };
       const StrategyGreeks = ({ legs, stockPrice, symbol = 'the underlying' }) => {
         const greeks = useMemo(() => getStrategyGreeks(legs, stockPrice), [legs, stockPrice]);
         const words = useMemo(() => {
@@ -2258,6 +2265,7 @@
           return legs.length ? greeksInWords(greeks, symbol, em ? stockPrice * em.sigma * Math.sqrt(1 / 365) : 0) : [];
         }, [greeks, legs, stockPrice, symbol]);
         const perLeg = useMemo(() => legGreeks(legs, stockPrice), [legs, stockPrice]);
+        const pace = useMemo(() => (legs.length ? thetaPace(greeks.theta, calculateStrategyMetrics(legs).maxProfit) : null), [greeks, legs]);
         const fmt = (v) => (Math.abs(v) < 0.01 && v !== 0) ? v.toFixed(4) : v.toFixed(2);
         // AR22: position totals (100 shares per contract); the unit line is visible because the
         // title tooltip cannot be read on touch screens.
@@ -2279,7 +2287,7 @@
             <GreekCard label="Theta" value={greeks.theta} icon={Hourglass} colorClass={greeks.theta >= 0 ? 'text-green-400' : 'text-tasty-danger'} unit="$ per day" tooltip="Time decay per day. +Theta benefits from time passing." />
             <GreekCard label="Vega" value={greeks.vega} icon={Sigma} colorClass="text-yellow-400" unit="$ per 1 IV point" tooltip="Sensitivity to 1% IV change. +Vega benefits from IV increase." />
           </div>
-          {words.length > 0 && <ul aria-label="Greeks in plain words" className="text-sm text-gray-300 space-y-1 list-disc pl-5">{words.map(w => <li key={w}>{w}</li>)}</ul>}
+          {words.length > 0 && <ul aria-label="Greeks in plain words" className="text-sm text-gray-300 space-y-1 list-disc pl-5">{words.map(w => <li key={w}>{w}</li>)}{pace && <li data-testid="theta-pace">{pace}</li>}</ul>}
           {legs.length > 1 && <details className="bg-tasty-panel rounded-lg border border-gray-700 p-3 text-xs">
             <summary className="cursor-pointer text-gray-300 font-semibold">Greeks by leg</summary>
             <div className="overflow-x-auto mt-2"><table className="w-full font-mono" aria-label="Greeks by leg">

@@ -1136,6 +1136,13 @@ test('AR88 round-trip costs match what the P/L curve deducts',()=>{
   assert(Math.abs(ctx.rt(legs)-deducted)<1e-9);assert(Math.abs(ctx.rt(legs)-(2*2*(0.65+2)+2*1*(0.5+2)))<1e-9);
   assert.equal(ctx.rt([{...legs[0],model:{}}]),0);assert(html.includes('data-testid="round-trip-costs"'));});
 
+test('AR89 theta pace toward max profit: positive theta and finite max profit only',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR89: how fast time decay','      const StrategyGreeks')+';globalThis.tp=thetaPace;',ctx);
+  assert.equal(ctx.tp(18.78,664),"Time decay earns about 2.8% of the max profit per day; at today's pace, 50% of it in about 18 days if price and IV hold.");
+  assert(ctx.tp(3,1000).includes('0.30%'));assert(ctx.tp(400,664).includes('about 1 day '));
+  assert.equal(ctx.tp(-5,664),null);assert.equal(ctx.tp(5,'Unlimited'),null);assert.equal(ctx.tp(5,0),null);
+  assert(html.includes('{pace && <li data-testid="theta-pace">{pace}</li>}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
