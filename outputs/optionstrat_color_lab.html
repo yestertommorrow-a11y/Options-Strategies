@@ -2213,6 +2213,9 @@
         }
         return { error: `One unit of this position risks more than ${formatCurrency(budget)}.` };
       };
+      // AR55: the other side of the trade: every Buy becomes a Sell and back, entry prices kept, so a
+      // credit spread shows as the matching debit spread (and the payoff mirrors around zero).
+      const flipSides = legs => legs.map(l => ({ ...l, action: l.action === ActionType.Buy ? ActionType.Sell : ActionType.Buy }));
       const canShift = (legs, delta) => legs.some(l => l.type !== OptionType.Stock) && legs.every(l => l.type === OptionType.Stock || l.strike + delta > 0);
       const shiftStrikes = (legs, delta, spot, model) => legs.map(l => {
         if (l.type === OptionType.Stock) return l;
@@ -2321,6 +2324,7 @@
                 <button type="button" className={btn} aria-pressed={compact} onClick={() => { setCompact(c => !c); setEditing(null); }} title="Show each leg on one line; tap a leg to edit it">{compact ? 'Expand legs' : 'Compact legs'}</button>
                 <button type="button" className={btn} onClick={() => setLegs(scaleLegs(legs, 2))} title="Double every leg's quantity (entry premiums kept)">Size ×2</button>
                 <button type="button" className={btn} disabled={!canHalve(legs)} onClick={() => setLegs(scaleLegs(legs, 0.5))} title="Halve every leg's quantity (needs even quantities)">Size ½</button>
+                <button type="button" className={btn} disabled={!legs.length} onClick={() => setLegs(flipSides(legs))} title="Take the other side: every Buy becomes Sell and back (entry prices kept)">Flip side</button>
                 <button type="button" className={btn} disabled={!canShift(legs, -step)} onClick={() => setLegs(shiftStrikes(legs, -step, stockPrice, model))} title="Move every option strike down and reprice with the model">Strikes −{step}</button>
                 <button type="button" className={btn} disabled={!canShift(legs, step)} onClick={() => setLegs(shiftStrikes(legs, step, stockPrice, model))} title="Move every option strike up and reprice with the model">Strikes +{step}</button>
                 <button type="button" className={btn} disabled={!canShiftExpiry(legs, -7)} onClick={() => setLegs(shiftExpiries(legs, -7, stockPrice, model))} title="Move every option expiry 7 days earlier and reprice with the model">Expiry −7d</button>

@@ -879,6 +879,15 @@ test('AR54 Greeks in plain words: share-equivalent, decay, vega and a delta-gamm
   assert(ctx.gw({delta:50,gamma:0,theta:-2,vega:1},'X',0)[1].startsWith('Costs about $2.00'));
   assert(html.includes('aria-label="Greeks in plain words"'));assert(html.includes('<StrategyGreeks legs={legs} stockPrice={currentPrice} symbol={symbol} />'));});
 
+test('AR55 flip side: buys and sells swap, prices kept, payoff mirrors around zero, flip twice restores',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR55: the other side','      const canShift = ')+';globalThis.fl=flipSides;',ctx);
+  const legs=[{id:'a',type:'Put',action:'Buy',strike:95,expiry:30,iv:20,price:1,contracts:1},{id:'b',type:'Put',action:'Sell',strike:100,expiry:30,iv:20,price:3,contracts:1}];
+  const f=ctx.fl(legs);assert.deepEqual(f.map(l=>l.action),['Sell','Buy']);assert.deepEqual(f.map(l=>l.price),[1,3]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.fl(f))),legs);assert.equal(legs[0].action,'Buy','input not mutated');
+  const pl=(ls,x)=>ls.reduce((s,l)=>s+(l.action==='Buy'?1:-1)*(Math.max(l.strike-x,0)-l.price)*100*l.contracts,0);
+  for(const x of [80,95,97.5,100,120])assert.equal(pl(f,x),-pl(legs,x));
+  assert(html.includes('onClick={() => setLegs(flipSides(legs))}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
