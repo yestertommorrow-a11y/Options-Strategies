@@ -544,7 +544,7 @@ test('AR11 payoff chart range follows the strategy (strikes, 2-sigma move), clam
   assert.equal(r([L(405,{type:'Put'}),L(420.86,{type:'Put'}),L(479,{}),L(495,{})],450),0.2,'iron condor at 450');
   assert.equal(r([L(450,{expiry:1,iv:5})],450),0.1,'floor');assert.equal(r([L(900)],450),0.5,'cap');assert.equal(r([L(450,{iv:80,expiry:365})],450),0.5);
   assert.equal(r([{type:'Stock',strike:0,expiry:0,iv:0,price:450,contracts:1}],450),0.25,'stock only');assert.equal(r([],450),0.25);assert.equal(r([L(450)],0),0.25);
-  assert(html.includes('generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot))'));});
+  assert(html.includes('generatePayoffData(legs,spot,days,ivShift,zoomRange(zoom,legs,spot))'));assert(html.includes("zoom === 'auto' ? chartRangePercent(legs, spot)"));});
 
 test('AR12 payoff header wraps as a row instead of squeezing the title and toggle into columns',()=>{
   assert(html.includes('<div className="flex flex-wrap justify-between items-center gap-2">\n                <h3 className="text-gray-400 text-sm font-mono uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">'));
@@ -831,6 +831,14 @@ test('AR49 scenario ranges: narrow / standard / wide grids; standard unchanged; 
   const w=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.wide);assert(Math.abs(w.rows[6].spot-140)<1e-9);const n=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.narrow);assert(Math.abs(n.rows[0].spot-95)<1e-9);
   for(const k of ['narrow','standard','wide'])assert.equal(ctx.sr.SCENARIO_RANGES[k].length,7);
   assert(html.includes('buildScenarioMatrix(legs, stockPrice, SCENARIO_RANGES[range])'));assert(html.includes('aria-label="Spot move range"'));});
+
+test('AR50 chart zoom presets: auto keeps the strategy-sized range; fixed presets set the price axis',()=>{
+  assert(html.includes("const CHART_ZOOMS = [['auto', 'Auto'], [0.1, '±10%'], [0.25, '±25%'], [0.5, '±50%']];"));
+  const ctx=featureCtx();vm.runInContext(slice('      const chartRangePercent','      // AR26: one-standard-deviation')+slice('      const zoomRange','      const buildColorChartData')+';globalThis.zr=zoomRange;globalThis.crp=chartRangePercent;',ctx);
+  const legs=[{type:'Call',strike:105,expiry:30,iv:20}];
+  assert.equal(ctx.zr('auto',legs,100),ctx.crp(legs,100));assert.equal(ctx.zr(0.1,legs,100),0.1);assert.equal(ctx.zr(0.5,legs,100),0.5);
+  assert.equal(ctx.zr('junk',legs,100),0.25,'bad value falls back');assert.equal(ctx.zr(5,legs,100),0.9,'clamped');
+  assert(html.includes('buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom)'));assert(html.includes('aria-label="Chart price range"'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);

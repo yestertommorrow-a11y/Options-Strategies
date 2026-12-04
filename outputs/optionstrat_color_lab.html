@@ -1686,8 +1686,12 @@
         const pl = x => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, horizon, 0), 0);
         return { move, lo, hi, daysLeft, sigma, plLo: pl(lo), plHi: pl(hi) };
       };
-      const buildColorChartData = (legs, spot, days, ivShift) => {
-        const raw = generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot));
+      // AR50: chart zoom presets. 'auto' keeps the AR11 strategy-sized range; the others fix the
+      // price axis to a share of spot so two strategies can be read at the same scale.
+      const CHART_ZOOMS = [['auto', 'Auto'], [0.1, '±10%'], [0.25, '±25%'], [0.5, '±50%']];
+      const zoomRange = (zoom, legs, spot) => (zoom === 'auto' ? chartRangePercent(legs, spot) : Math.min(0.9, Math.max(0.02, Number(zoom) || 0.25)));
+      const buildColorChartData = (legs, spot, days, ivShift, zoom = 'auto') => {
+        const raw = generatePayoffData(legs,spot,days,ivShift,zoomRange(zoom,legs,spot));
         const options = legs.filter(l=>l.type!==OptionType.Stock);
         const horizon = options.length ? Math.min(...options.map(l=>l.expiry)) : 0;
         const points = [];
@@ -1895,8 +1899,9 @@
         const [isFullScreen, setIsFullScreen] = useState(false);
         const dragStartRef = useRef(null);
 
-        const data = useMemo(() => buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment),
-          [legs, stockPrice, simulatedDays, ivAdjustment]);
+        const [zoom, setZoom] = useState('auto');
+        const data = useMemo(() => buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom),
+          [legs, stockPrice, simulatedDays, ivAdjustment, zoom]);
 
         const maxExpiry = useMemo(() => (legs.length === 0 ? 30 : Math.max(...legs.map((l) => l.expiry))), [legs]);
         const expMove = useMemo(() => expectedMoveRange(legs, stockPrice, simulatedDays, ivAdjustment), [legs, stockPrice, simulatedDays, ivAdjustment]);
@@ -1965,7 +1970,11 @@
                   Payoff Diagram (P/L)
                   {isFullScreen && <span className="text-tasty-accent ml-2 text-xs font-bold">[100% FOCUS]</span>}
                 </h3>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                  <div role="group" aria-label="Chart price range" className="flex rounded border border-gray-700 overflow-hidden text-[11px]">
+                    {CHART_ZOOMS.map(([k, label]) => <button key={label} type="button" aria-pressed={zoom === k} onClick={() => setZoom(k)}
+                      className={`tap-28 px-2 py-1 ${zoom === k ? 'bg-tasty-accent text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>{label}</button>)}
+                  </div>
                   <label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs} onChange={e=>setShowLegs(e.target.checked)}/>Per-leg curves</label>
                   <div className="hidden md:flex text-[10px] text-gray-500 items-center gap-2">
                     <Move size={12} /><span>↔ Time, ↕ Vol</span>
