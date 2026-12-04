@@ -1881,7 +1881,7 @@
           </div>
           <div className="grid grid-cols-3 gap-2 mt-2 text-xs text-gray-300">
             <label>Price<NumberField aria-label="What-if price" invalidHint="Enter a price above 0" value={Number(target.toFixed(2))} onCommit={num(setPrice, v => v > 0 && v < 1e6)} className={field} /></label>
-            <label>Days from now<NumberField aria-label="What-if days from now" inputMode="numeric" invalidHint="Enter whole days, 0 to 3650" value={days} onCommit={num(setDays, v => Number.isInteger(v) && v >= 0 && v <= 3650)} className={field} /></label>
+            <label>Days from now<NumberField aria-label="What-if days from now" inputMode="numeric" invalidHint="Enter whole days, 0 to 3650" value={days} onCommit={num(setDays, v => Number.isInteger(v) && v >= 0 && v <= 3650)} className={field} /><span data-testid="whatif-date" className="block text-[10px] text-gray-400 mt-0.5">{simDateLabel(days)}</span></label>
             <label>IV change (pts)<NumberField aria-label="What-if IV change in points" invalidHint="Enter -100 to 300" value={ivs} onCommit={num(setIvs, v => v >= -100 && v <= 300)} className={field} /></label>
           </div>
           {!r ? null : <div className="mt-3" aria-live="polite">

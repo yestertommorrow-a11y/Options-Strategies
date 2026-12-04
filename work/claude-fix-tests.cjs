@@ -1100,6 +1100,9 @@ test('AR82 days slider shows the calendar date it points at',()=>{
   assert.equal(ctx.sd(0,now,o),'Dec 4');assert.equal(ctx.sd(10,now,o),'Dec 14');assert.equal(ctx.sd(45,now,o),'Jan 18');
   assert(html.includes('data-testid="sim-date"'));});
 
+test('AR83 what-if days field shows its calendar date',()=>{
+  const lab=slice('            <label>Days from now<NumberField aria-label="What-if days from now"','</label>');assert(html.includes('<span data-testid="whatif-date" className="block text-[10px] text-gray-400 mt-0.5">{simDateLabel(days)}</span></label>'));assert(lab.length>0);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
