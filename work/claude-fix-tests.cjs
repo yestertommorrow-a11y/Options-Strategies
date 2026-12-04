@@ -597,6 +597,21 @@ test('AR24 x-axis ticks use the same compact money format as the y-axis ($6,000,
   assert.equal(f(2500000,2500000),'$2.5M');assert.equal(f(500000,2500000),'$0.5M');
   assert(html.includes('tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))}'));});
 
+// ---- autoresearch dec4: new functionality ----
+const featureCtx=()=>{const ctx=baseContext();Object.assign(ctx,{TextEncoder,TextDecoder,btoa,atob});return ctx;};
+test('AR25 share link round-trips a strategy through the URL fragment and rejects tampering',()=>{
+  const ctx=featureCtx();const rec={name:'Iron Condor on SPY',symbol:'SPY',timestamp:Date.now()-1000,underlyingPrice:738.86,underlyingIv:20,
+    model:{rate:.05,dividend:.01,commission:.65,stockCommission:0,slippage:.01},
+    legs:[{type:'Put',action:'Buy',strike:664.97,expiry:45,expiryAt:Date.now()+45*864e5,iv:20,price:1.17,contracts:1},{type:'Call',action:'Sell',strike:775.8,expiry:45,expiryAt:null,iv:22.5,price:8.84,contracts:2}]};
+  ctx.rec=rec;const hash=vm.runInContext('encodeShareHash(rec)',ctx);assert(/^#s=[A-Za-z0-9_-]+$/.test(hash),'url-safe '+hash.slice(0,20));
+  ctx.h=hash;const back=vm.runInContext('decodeShareHash(h)',ctx);assert.equal(back.name,rec.name);assert.equal(back.symbol,'SPY');assert.equal(back.underlyingPrice,738.86);
+  assert.equal(back.model.commission,.65);assert.equal(back.legs.length,2);assert.equal(back.legs[1].contracts,2);assert.equal(back.legs[1].iv,22.5);assert.equal(back.legs[0].strike,664.97);
+  assert.equal(vm.runInContext('decodeShareHash("")',ctx),null);assert.equal(vm.runInContext('decodeShareHash("#section")',ctx),null);
+  assert.throws(()=>vm.runInContext('decodeShareHash("#s=@@@")',ctx),/damaged/);
+  ctx.bad='#s='+Buffer.from(JSON.stringify({...rec,symbol:'<script>'})).toString('base64url');assert.throws(()=>vm.runInContext('decodeShareHash(bad)',ctx),/Invalid symbol/);
+  ctx.big='#s='+'A'.repeat(20001);assert.throws(()=>vm.runInContext('decodeShareHash(big)',ctx),/too long/);
+  assert(html.includes('onClick={shareStrategy}'),'share button');assert(html.includes('decodeShareHash(window.location.hash)'),'opens shared links');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

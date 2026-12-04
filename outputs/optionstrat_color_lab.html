@@ -1362,6 +1362,26 @@
               contracts:number(l.contracts,.01,100000,'quantity'),premiumSource:'Imported / unverified',quoteTimestamp:null};
           })};
       };
+      // AR25: share link. The strategy travels in the URL fragment (#s=...), which browsers never send
+      // to the web server, and is validated exactly like an imported file when the link is opened.
+      const SHARE_PREFIX = '#s=';
+      const encodeShareHash = record => {
+        const compact = { v: 1, name: record.name, symbol: record.symbol, timestamp: record.timestamp, underlyingPrice: record.underlyingPrice,
+          underlyingIv: record.underlyingIv, model: record.model,
+          legs: record.legs.map(l => ({ type: l.type, action: l.action, strike: l.strike, expiry: l.expiry, expiryAt: l.expiryAt ?? null, iv: l.iv, price: l.price, contracts: l.contracts })) };
+        let bin = ''; new TextEncoder().encode(JSON.stringify(compact)).forEach(b => { bin += String.fromCharCode(b); });
+        return SHARE_PREFIX + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      };
+      const decodeShareHash = hash => {
+        if (typeof hash !== 'string' || !hash.startsWith(SHARE_PREFIX)) return null;
+        const body = hash.slice(SHARE_PREFIX.length);
+        if (!body || body.length > 20000 || !/^[A-Za-z0-9_-]+$/.test(body)) throw Error('Share link is damaged or too long');
+        let value;
+        try { const bin = atob(body.replace(/-/g, '+').replace(/_/g, '/')); value = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); }
+        catch { throw Error('Share link is damaged or too long'); }
+        const s = validateStrategyImport(value);
+        return { ...s, name: typeof value.name === 'string' ? value.name.slice(0, 100) : 'Shared strategy' };
+      };
       // Declared here (not with the other constants) so the helper block is self-contained.
       const DAY_MS = 86400000;
       const EXPIRY_AT_MIN = Date.UTC(2000, 0, 1);
@@ -2524,6 +2544,10 @@
 
         // --- Initial auto-load: free live data for SPY, then build the demo at real prices ---
         useEffect(() => {
+          // AR25: a share link opens that strategy instead of the SPY demo, and no quote is fetched until asked.
+          let shared = null;
+          try { shared = decodeShareHash(window.location.hash); } catch (e) { alert(`Share link rejected: ${e.message}`); }
+          if (shared) { loadSavedStrategy(shared); setUnderlyingSource('Shared link (prices as sent; refresh to load live data)'); return; }
           // S5: the placeholder build at $450 is not an undoable edit either.
           applyStrategy(StrategyTemplate.IronCondor, 450, 20).then(() => setHistory([]));
           handleYahooFetch('SPY', { rebuild: true, template: StrategyTemplate.IronCondor });
@@ -2637,6 +2661,17 @@
             validate: v => v.trim() ? null : 'Enter a name.',
             onOk: name => setSavedStrategies((prev) => [{ ...record, name: name.trim() }, ...prev]),
           });
+        };
+
+        // AR25: copy a link that reopens this exact strategy (legs, entry prices, assumptions).
+        const shareStrategy = async () => {
+          const at = Date.now();
+          const record = { name: `${strategyType} on ${symbol}`, symbol, timestamp: at, legs: stampExpiryDates(JSON.parse(JSON.stringify(legs)), at),
+            underlyingPrice: currentPrice, underlyingIv: iv, model };
+          try { validateStrategyImport(record); } catch (e) { alert(`Cannot share this strategy: ${e.message}.`); return; }
+          const url = window.location.href.split('#')[0] + encodeShareHash(record);
+          try { await navigator.clipboard.writeText(url); alert('Share link copied. Anyone who opens it sees these legs, entry prices and assumptions; nothing is uploaded.'); }
+          catch { setDialog({ title: 'Share link', message: 'Copy this link. It holds the whole strategy; nothing is uploaded.', input: true, initial: url, confirmLabel: 'Done', onOk: () => {} }); }
         };
 
         const loadSavedStrategy = (saved) => {
@@ -2791,7 +2826,7 @@
                 <section className="lab-panel"><p className="lab-kicker">Shared pricing & costs</p><div className="grid grid-cols-2 gap-3 mt-3">
                   {[['rate','Annual interest %',100,-10,100],['dividend','Annual dividend yield %',100,0,100],['commission','Option commission $ / contract / side',1,0,100],['stockCommission','Stock commission $ / share / side',1,0,10],['slippage','Slippage $ / share / side',1,0,100]].map(([key,label,scale,min,max])=><label key={key} className="text-xs text-gray-300">{label}<NumberField aria-label={label} invalidHint={`Enter a number from ${min} to ${max}`} value={Number((model[key]*scale).toFixed(6))} onCommit={raw=>{const value=Number(raw);if(!(Number.isFinite(value)&&value>=min&&value<=max))return false;setModel(m=>({...m,[key]:value/scale}));setCodeVerified(false);}} className="block w-full mt-1 p-2 rounded bg-gray-900 border border-gray-600"/></label>)}
                 </div><p className="text-xs text-gray-400 mt-3">Continuous dividend yield affects option valuation; stock dividend cashflows are excluded. P/L subtracts entry + closing commissions and slippage, including at expiry. Entry premiums stay fixed when assumptions change. Entry debit/credit excludes fees. Generated code must be checked against these assumptions.</p></section>
-                <div className="flex flex-wrap gap-3"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
+                <div className="flex flex-wrap gap-3"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40">Copy share link</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
                 <StrategyBuilder legs={legs} setLegs={(next) => { setLegs(next); setStrategyType(StrategyTemplate.Custom); }} stockPrice={currentPrice}
                   onDeltaHedge={handleDeltaHedge} onSave={saveCurrentStrategy}
                   onSyncChain={syncLegsToChain}
