@@ -2441,7 +2441,13 @@
         );
       };
 
-      const SavedStrategies = ({ strategies, onLoad, onDelete, persist }) => {
+      // AR46: a saved strategy becomes comparison side A, aged to today like a load would, with its own
+      // saved spot recorded so the drift note can say how far spot has moved since.
+      const snapshotFromSaved = (saved, now = Date.now()) => ({
+        symbol: saved.symbol, spot: saved.underlyingPrice, name: saved.name,
+        legs: JSON.parse(JSON.stringify(ageSavedLegs(saved.legs, saved.timestamp, now).legs)),
+      });
+      const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare }) => {
         const exportToJSON = (strategy) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
@@ -2499,6 +2505,8 @@
                         <button onClick={() => onLoad(strategy)} className="flex items-center gap-1.5 px-3 py-1 bg-tasty-accent hover:bg-tasty-accent/90 text-black text-[10px] font-bold uppercase rounded transition-colors">
                           <ExternalLink size={10} /> Load Strategy
                         </button>
+                        {onCompare && <button type="button" onClick={() => onCompare(strategy)} title="Use this saved strategy as A in Trade comparison against the builder"
+                          className="tap-28 px-3 py-1 bg-violet-700 hover:bg-violet-600 text-white text-[10px] font-bold uppercase rounded transition-colors">Compare as A</button>}
                       </div>
                     </div>
                   ))}
@@ -3265,6 +3273,7 @@
                   </div>
                 )}
                 <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy}
+                  onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved)); document.getElementById('compare-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
                   onDelete={deleteSavedStrategy} persist={persistStrategies} />
               </div>
 
@@ -3274,7 +3283,7 @@
                 <StrategyGreeks legs={legs} stockPrice={currentPrice} />
                 <TimeDecayChart legs={legs} stockPrice={currentPrice} />
                 <div id="scenario-section" className="scroll-mt-4"><ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} /></div>
-                <TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/>
+                <div id="compare-section" className="scroll-mt-4"><TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/></div>
                 <p className="text-xs text-gray-400">Probability analysis is intentionally unavailable pending independent validation of distribution assumptions and calendar behavior.</p>
 
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">

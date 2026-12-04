@@ -799,6 +799,13 @@ test('AR45 return on risk: max profit over max loss, hidden when unlimited or ri
   assert.equal(ctx.rr({maxProfit:'Unlimited',maxLoss:-500}),null);assert.equal(ctx.rr({maxProfit:500,maxLoss:'Unlimited'}),null);assert.equal(ctx.rr({maxProfit:500,maxLoss:0}),null);
   assert(html.includes('data-testid="return-on-risk"'));});
 
+test('AR46 compare a saved strategy as A: aged to today, its saved spot kept for the drift note',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR46: a saved strategy becomes','      const SavedStrategies')+';globalThis.sf=snapshotFromSaved;',ctx);
+  const now=Date.UTC(2026,11,4),saved={name:'Condor',symbol:'SPY',underlyingPrice:700,timestamp:now-10*864e5,legs:[{type:'Put',action:'Sell',strike:650,expiry:40,expiryAt:now+30*864e5,iv:20,price:4,contracts:1}]};
+  const snap=ctx.sf(saved,now);assert.equal(snap.symbol,'SPY');assert.equal(snap.spot,700);assert.equal(snap.name,'Condor');
+  assert(Math.abs(snap.legs[0].expiry-30)<1e-6,'aged from 40 to 30 days: '+snap.legs[0].expiry);assert.notStrictEqual(snap.legs[0],saved.legs[0],'copied');assert.equal(saved.legs[0].expiry,40,'saved record untouched');
+  assert(html.includes('onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved));'));assert(html.includes('<div id="compare-section"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
