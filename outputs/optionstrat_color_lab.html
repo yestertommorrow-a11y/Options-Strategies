@@ -1519,6 +1519,14 @@
         });
         return { valid, rejected, needsBackup: rejected > 0 };
       };
+      // AR76: restore a backup file (a JSON array of saved strategies). Each entry is validated like
+      // stored data; entries whose id is already saved are skipped, so restoring twice adds nothing.
+      const mergeBackup = (existing, raw) => {
+        const { valid, rejected } = parseStoredStrategies(raw);
+        const ids = new Set(existing.map(s => s.id));
+        const added = valid.filter(s => !ids.has(s.id));
+        return { list: [...existing, ...added], added: added.length, rejected, duplicates: valid.length - added.length };
+      };
       const comparisonRows = (a,b,spot,days,ivShift,model,absoluteIv=null) => [-.1,0,.1].map(move=>({move,price:spot*(1+move),
         a:a.reduce((sum,l)=>sum+calculateLegProfit({...l,model,iv:absoluteIv ?? l.iv},spot*(1+move),days,ivShift),0),
         b:b.reduce((sum,l)=>sum+calculateLegProfit({...l,model,iv:absoluteIv ?? l.iv},spot*(1+move),days,ivShift),0)}));
@@ -2664,11 +2672,11 @@
         const [query, setQuery] = useState('');
         const [sortKey, setSortKey] = useState('newest');
         const shown = sortSaved(filterSaved(strategies, query), sortKey);
-        const exportToJSON = (strategy) => {
+        const exportToJSON = (strategy, fileName) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
           a.setAttribute('href', dataStr);
-          a.setAttribute('download', `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`); // D1
+          a.setAttribute('download', fileName || `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`); // D1
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -2691,6 +2699,8 @@
               <div className="space-y-4">
                 <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1">
                   <Bookmark size={14} className="text-yellow-500" /> Saved {persist ? '(persisted)' : '(session only)'}
+                  <button type="button" onClick={() => exportToJSON(strategies, `color-lab-saved_${localDateStamp()}.json`)} title="Download every saved strategy as one JSON file; restore it with Import JSON"
+                    className="tap-28 ml-auto px-2 rounded normal-case tracking-normal font-semibold text-gray-300 hover:bg-gray-800">Back up all</button>
                 </h3>
                 {strategies.length > 2 && <div className="flex items-center gap-2 px-1">
                   <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
@@ -3427,7 +3437,10 @@
         const importStrategy=async event=>{
           const file=event.target.files?.[0];event.target.value='';if(!file)return;
           try{if(file.size>1024*1024)throw Error('File exceeds 1 MB');
-            const saved=validateStrategyImport(JSON.parse(await file.text()));loadSavedStrategy(saved);
+            const text=await file.text();
+            if(Array.isArray(JSON.parse(text))){const r=mergeBackup(savedStrategies,text);if(!r.added&&!r.duplicates)throw Error('No valid strategies in this backup');
+              setSavedStrategies(r.list);alert(`Restored ${r.added} saved ${r.added===1?'strategy':'strategies'}${r.duplicates?`; ${r.duplicates} already saved`:''}${r.rejected?`; ${r.rejected} invalid and skipped`:''}.`);return;}
+            const saved=validateStrategyImport(JSON.parse(text));loadSavedStrategy(saved);
           }catch(e){alert(`Import rejected: ${e.message}`);}
         };
         // Reference P/L at spot (used for code verification)

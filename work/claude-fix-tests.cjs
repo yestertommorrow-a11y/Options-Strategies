@@ -409,7 +409,8 @@ test('D1 export filenames contain only safe characters',()=>{const {safeFileName
   assert.equal(f('IC test 1/2 "Nov"'),'IC_test_1_2_Nov');assert.equal(f('BRK/B'),'BRK_B');assert.equal(f('^SPX'),'SPX');assert.equal(f('a:b*c?d<e>f|g\\h'),'a_b_c_d_e_f_g_h');
   assert.equal(f('..\\..\\evil'),'evil');assert.equal(f(''),'strategy');assert.equal(f('///'),'strategy');assert.equal(f(null,'symbol'),'symbol');assert.equal(f('x'.repeat(200)).length,80);
   for(const s of ['IC test 1/2 "Nov"','Café à 5%','../../x','CON:'])assert(/^[A-Za-z0-9._-]+$/.test(f(s)),s);
-  assert(html.includes("a.setAttribute('download', `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`);"));});
+  assert(html.includes("a.setAttribute('download', fileName || `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`);"));
+  assert(html.includes('exportToJSON(strategies, `color-lab-saved_${localDateStamp()}.json`)'),'backup name is fixed text plus a date');});
 test('D2 CSV without meta is unchanged; with meta it appends a traceable assumptions block',()=>{const {scenarioCSV,buildScenarioMatrix}=exportApi();
   const legs=[{...leg,model:{rate:.0425,dividend:.013,commission:.65,stockCommission:.005,slippage:.02}}];const m=buildScenarioMatrix(legs,600);
   const plain=scenarioCSV(m).split('\r\n');assert.equal(plain.length,8);
@@ -1042,6 +1043,14 @@ test('AR75 sort saved strategies: newest (unknown last), name (natural), symbol 
   assert.equal(names('newest'),'b,apple call,condor 10,Condor 9');assert.equal(names('name'),'apple call,b,Condor 9,condor 10');
   assert.equal(names('symbol'),'apple call,Condor 9,b,condor 10');assert.equal(ctx.ss(L,'other'),L);assert.equal(L[0].name,'condor 10','input order kept');
   assert(html.includes('aria-label="Sort saved strategies"'));});
+
+test('AR76 back up / restore all saved strategies: validated, duplicates skipped, idempotent',()=>{
+  const ctx=featureCtx();if(vm.runInContext('typeof mergeBackup',ctx)!=='function')vm.runInContext(slice('      // AR76: restore a backup file','      const comparisonRows'),ctx);
+  const rec=(id,name)=>({id,name,symbol:'SPY',timestamp:Date.UTC(2026,11,1),underlyingPrice:700,underlyingIv:20,legs:[{type:'Put',action:'Sell',strike:680,expiry:30,iv:20,price:5,contracts:1}]});
+  const existing=[rec('a1','Kept')];const raw=JSON.stringify([rec('a1','Kept'),rec('b2','New'),{symbol:'??'}]);
+  const r=vm.runInContext('mergeBackup',ctx)(existing,raw);assert.equal(r.added,1);assert.equal(r.duplicates,1);assert.equal(r.rejected,1);assert.deepEqual(r.list.map(s=>s.name),['Kept','New']);
+  const again=vm.runInContext('mergeBackup',ctx)(r.list,raw);assert.equal(again.added,0);assert.equal(again.list.length,2,'restoring twice adds nothing');
+  assert(html.includes('if(Array.isArray(JSON.parse(text))){const r=mergeBackup(savedStrategies,text);'));assert(html.includes('>Back up all</button>'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
