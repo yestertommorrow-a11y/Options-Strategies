@@ -1109,6 +1109,10 @@ test('AR84 payoff chart has a text alternative with its key figures',()=>{
   assert(ctx.ca({maxProfit:'Unlimited',maxLoss:-300,breakevens:[]},100,1,-5).includes('max profit unlimited, max loss -$300.00, no breakeven. Spot $100.00. Dashed curve: modeled P/L 1 day from now, IV -5 points.'));
   assert(html.includes('role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment)'));});
 
+test('AR85 scenario grid cells in $ or % of risk; CSV stays in dollars',()=>{
+  assert(html.includes("{showCellPct ? pctOfRisk(v, gridBase) : signedCurrency(v)}</td>"));assert(html.includes('disabled={gridBase == null} onClick={() => setCellPct(p => !p)}'));
+  assert(html.includes("...matrix.rows.map(r=>[`${(r.move*100).toFixed(0)}%`,r.spot.toFixed(2),...r.values.map(v=>v.toFixed(2))])"),'CSV unchanged');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

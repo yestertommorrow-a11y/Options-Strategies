@@ -1842,6 +1842,10 @@
       const legLabel = l => `${l.action} ${l.contracts} ${l.type}${l.type !== OptionType.Stock ? ` ${l.strike} · ${l.expiry}d` : ''}`;
       const ScenarioLab = ({legs, stockPrice, meta = {}}) => {
         const [range, setRange] = useState('standard');
+        // AR85: grid cells in dollars or as a percent of the modeled max loss (as the payoff chart).
+        const [cellPct, setCellPct] = useState(false);
+        const gridBase = useMemo(() => riskBase(calculateStrategyMetrics(legs)), [legs]);
+        const showCellPct = cellPct && gridBase != null;
         const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice, SCENARIO_RANGES[range]), [legs, stockPrice, range]);
         const cost = legs.reduce((sum,l) => sum+l.price*l.contracts*100*(l.action===ActionType.Buy?1:-1),0);
         const now = legs.reduce((sum,l) => sum+calculateLegProfit(l,stockPrice,0,0),0);
@@ -1855,6 +1859,8 @@
         return <section className="lab-panel" aria-label="Scenario analysis">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="lab-kicker">Explore the trade</p><h2 className="text-xl font-bold mt-1">Scenario Lab</h2></div>
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" aria-pressed={showCellPct} disabled={gridBase == null} onClick={() => setCellPct(p => !p)} title={gridBase == null ? 'Max loss is unlimited' : 'Show cells as a percent of the modeled max loss'}
+              className="tap-28 px-2.5 py-1.5 rounded-lg border border-gray-600 bg-gray-800 text-xs text-gray-300 disabled:opacity-40">{showCellPct ? '% of risk' : '$'}</button>
             <div role="group" aria-label="Spot move range" className="flex rounded-lg border border-gray-600 overflow-hidden text-xs">
               {[['narrow','±5%'],['standard','±20%'],['wide','±40%']].map(([k,label]) => <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}
                 className={`tap-28 px-2.5 py-1.5 ${range === k ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}>{label}</button>)}
@@ -1868,7 +1874,7 @@
           </div>
           <p className="text-xs text-gray-400 leading-relaxed">Modeled P/L in USD • unchanged IV • uses the shared pricing and round-trip cost assumptions below. Later-expiring options retain modeled time value. Stock quantities use 100-share lots.</p>
           {!legs.length ? <p className="py-6 text-gray-400">Add a leg to explore scenarios.</p> : <div className="lab-grid" tabIndex={0} role="region" aria-label="Scrollable scenario table"><table><caption className="text-left text-xs text-gray-400 pb-2">Price × time • teal + profit / rose − loss • stronger color means larger magnitude</caption><thead><tr><th scope="col">Spot move</th><th scope="col">Price</th>{matrix.days.map(d=><th scope="col" key={d}>T+{d} days</th>)}</tr></thead>
-          <tbody>{matrix.rows.map(r=><tr key={r.move}><th scope="row">{r.move>0?'+':''}{(r.move*100).toFixed(0)}%</th><td style={{background:'#0c172a',color:'#bfdbfe'}}>{formatCurrency(r.spot)}</td>{r.values.map((v,i)=><td key={i} className={r.move===0&&i===0?'lab-now':undefined} title={r.move===0&&i===0?'Now: today at the current spot':undefined} style={{background:Math.abs(v)<.005?'#1e293b':`rgba(${v>=0?'20,184,166':'244,63,94'},${.12+.42*Math.abs(v)/intensity})`,color:v>=0?'#baf9e8':'#ffd4dd'}}>{signedCurrency(v)}</td>)}</tr>)}</tbody></table></div>}
+          <tbody>{matrix.rows.map(r=><tr key={r.move}><th scope="row">{r.move>0?'+':''}{(r.move*100).toFixed(0)}%</th><td style={{background:'#0c172a',color:'#bfdbfe'}}>{formatCurrency(r.spot)}</td>{r.values.map((v,i)=><td key={i} className={r.move===0&&i===0?'lab-now':undefined} title={r.move===0&&i===0?'Now: today at the current spot':undefined} style={{background:Math.abs(v)<.005?'#1e293b':`rgba(${v>=0?'20,184,166':'244,63,94'},${.12+.42*Math.abs(v)/intensity})`,color:v>=0?'#baf9e8':'#ffd4dd'}}>{showCellPct ? pctOfRisk(v, gridBase) : signedCurrency(v)}</td>)}</tr>)}</tbody></table></div>}
           {legs.length > 0 && <WhatIfPanel legs={legs} stockPrice={stockPrice} />}
         </section>;
       };
