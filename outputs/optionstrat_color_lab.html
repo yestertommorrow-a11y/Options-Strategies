@@ -1362,6 +1362,10 @@
         const pct = (breakeven / spot - 1) * 100;
         return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`;
       };
+      // AR86: cash at entry from the entry prices (100 shares per contract or stock lot), before
+      // costs. Negative = a net debit paid, positive = a net credit received.
+      const netEntry = legs => legs.reduce((sum, l) => sum + (l.action === ActionType.Buy ? -1 : 1) * l.price * 100 * l.contracts, 0);
+      const netEntryText = cash => Math.abs(cash) < 0.005 ? 'Even money at entry' : cash < 0 ? `Net debit ${formatCurrency(-cash)} paid at entry` : `Net credit ${formatCurrency(cash)} received at entry`;
       // AR45: max profit as a percentage of the capital at risk (the max loss). Null when either side is
       // unlimited or nothing is at risk.
       const returnOnRisk = metrics => {
@@ -1377,7 +1381,7 @@
         };
         return (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <p className="col-span-2 md:col-span-4 text-xs text-gray-400">{metrics.approximate ? 'First-expiry model estimates • later legs retain time value • extrema and breakevens are approximate' : 'Expiration payoff • 100 shares per stock lot / option contract'}</p>
+            <p className="col-span-2 md:col-span-4 text-xs text-gray-400"><span data-testid="net-entry" className="text-gray-200 font-semibold" title="Entry prices x 100 x quantity, before commissions and slippage">{netEntryText(netEntry(legs))}</span> · {metrics.approximate ? 'First-expiry model estimates • later legs retain time value • extrema and breakevens are approximate' : 'Expiration payoff • 100 shares per stock lot / option contract'}</p>
             <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
               <div className="flex items-center gap-2 text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
                 <TrendingUp size={14} className="text-tasty-accent" /> Max Profit

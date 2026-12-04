@@ -1113,6 +1113,13 @@ test('AR85 scenario grid cells in $ or % of risk; CSV stays in dollars',()=>{
   assert(html.includes("{showCellPct ? pctOfRisk(v, gridBase) : signedCurrency(v)}</td>"));assert(html.includes('disabled={gridBase == null} onClick={() => setCellPct(p => !p)}'));
   assert(html.includes("...matrix.rows.map(r=>[`${(r.move*100).toFixed(0)}%`,r.spot.toFixed(2),...r.values.map(v=>v.toFixed(2))])"),'CSV unchanged');});
 
+test('AR86 net debit / credit at entry',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR86: cash at entry','      // AR45: max profit')+';globalThis.ne={netEntry,netEntryText};',ctx);
+  const L=(action,price,contracts=1)=>({type:'Call',action,price,contracts});
+  assert.equal(ctx.ne.netEntry([L('Buy',5),L('Sell',2)]),-300);assert.equal(ctx.ne.netEntryText(-300),'Net debit $300.00 paid at entry');
+  assert.equal(ctx.ne.netEntryText(ctx.ne.netEntry([L('Sell',1.5,2)])),'Net credit $300.00 received at entry');assert.equal(ctx.ne.netEntryText(0),'Even money at entry');
+  assert(html.includes('data-testid="net-entry"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
