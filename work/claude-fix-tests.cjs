@@ -654,6 +654,17 @@ test('AR29 whole-position tools: size x2 / half keep premiums; strike shift move
   assert.equal(P.canShift([{type:'Put',strike:3}],-5),false);assert.equal(P.canShift([legs[2]],5),false);
   assert(html.includes('aria-label="Adjust whole position"'));});
 
+test('AR30 time-decay curve: P/L at spot from today to first expiry, endpoints match the model',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR30: modeled P/L if','      const TimeDecayChart')+';globalThis.td=timeDecayCurve;',ctx);
+  const condor=[['Put','Buy',405,.71],['Put','Sell',427.5,3.57],['Call','Sell',472.5,5.38],['Call','Buy',495,.68]].map(([type,action,strike,price])=>({type,action,strike,price,expiry:45,iv:20,contracts:1}));
+  const c=ctx.td(condor,450);assert.equal(c.horizon,45);assert.equal(c.points.length,46);assert.equal(c.points[0].day,0);assert.equal(c.points[45].day,45);
+  ctx.legs=condor;const exp=vm.runInContext('legs.reduce((s,l)=>s+calculateLegProfit(l,450,45,0),0)',ctx);assert(Math.abs(c.atExpiry-exp)<1e-9);
+  assert(Math.abs(c.atExpiry-756)<1e-6,'condor keeps full credit at center '+c.atExpiry);assert(c.firstDay>0,'short premium earns theta');
+  for(let i=1;i<c.points.length;i++)assert(c.points[i].pl>=c.points[i-1].pl-1e-9,'monotone decay toward max profit');
+  const longCall=ctx.td([{type:'Call',action:'Buy',strike:450,price:10,expiry:120,iv:20,contracts:1}],450);assert.equal(longCall.points.length,61,'capped at 60 steps');assert(longCall.firstDay<0,'long option loses to theta');
+  assert.equal(ctx.td([{type:'Stock',action:'Buy',strike:0,price:450,expiry:0,iv:0,contracts:1}],450),null);
+  assert(html.includes('<TimeDecayChart legs={legs} stockPrice={currentPrice} />'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

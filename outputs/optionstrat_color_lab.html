@@ -1684,6 +1684,46 @@
         </div>;
       };
 
+      // AR30: modeled P/L if the underlying stays at today's spot, from today to the first option expiry
+      // (time decay alone; IV unchanged). Null when there is no option leg.
+      const timeDecayCurve = (legs, spot) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return null;
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const pl = d => legs.reduce((sum, l) => sum + calculateLegProfit(l, spot, d, 0), 0);
+        const steps = Math.max(1, Math.min(60, Math.ceil(horizon)));
+        const points = Array.from({ length: steps + 1 }, (_, i) => { const day = horizon * i / steps; return { day: Math.round(day * 100) / 100, pl: pl(day) }; });
+        return { horizon, points, today: points[0].pl, atExpiry: points[points.length - 1].pl, firstDay: horizon >= 1 ? pl(1) - pl(0) : null };
+      };
+      const TimeDecayChart = ({ legs, stockPrice }) => {
+        const c = useMemo(() => timeDecayCurve(legs, stockPrice), [legs, stockPrice]);
+        if (!c || c.horizon <= 0) return null;
+        const ticks = niceTicks(Math.min(0, ...c.points.map(p => p.pl)), Math.max(0, ...c.points.map(p => p.pl)), 5);
+        return <section className="lab-panel" aria-label="Time decay at current spot">
+          <p className="lab-kicker">Time decay</p>
+          <h2 className="text-lg font-bold mt-1">P/L if {formatCurrency(stockPrice)} holds until first expiry</h2>
+          <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
+            <div><span className="text-gray-400 block">Today</span><strong className="font-mono text-sm">{signedCurrency(c.today)}</strong></div>
+            <div><span className="text-gray-400 block">Next day</span><strong className="font-mono text-sm">{c.firstDay === null ? '—' : signedCurrency(c.firstDay)}</strong></div>
+            <div><span className="text-gray-400 block">At expiry ({c.horizon}d)</span><strong className="font-mono text-sm">{signedCurrency(c.atExpiry)}</strong></div>
+          </div>
+          <div className="h-44 mt-3">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 176 }}>
+              <ComposedChart data={c.points} margin={{ top: 6, right: 12, left: 4, bottom: 0 }}>
+                <CartesianGrid stroke="#2a2a2a" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="day" type="number" domain={[0, c.horizon]} stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} tickFormatter={d => `T+${Math.round(d)}`} />
+                <YAxis stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} width={56} tickFormatter={v => axisCurrency(v, Math.max(...ticks.map(Math.abs)))} />
+                <ReferenceLine y={0} stroke="#555" />
+                <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }} cursor={{ stroke: '#888', strokeDasharray: '3 3' }}
+                  formatter={v => [signedCurrency(v), 'P/L at spot']} labelFormatter={d => `Day ${Number(d).toFixed(1)} of ${c.horizon}`} />
+                <Line type="monotone" dataKey="pl" stroke="#00d09c" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-xs text-gray-400 mt-2">Underlying unchanged, IV unchanged, shared costs included. Later-expiring legs keep their modeled time value.</p>
+        </section>;
+      };
+
       const ChartViz = ({ legs, stockPrice }) => {
         const chartMetrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
         const [showLegs, setShowLegs] = useState(false);
@@ -2969,6 +3009,7 @@
                 <div id="chart-section" className="space-y-6 scroll-mt-4"><StrategySummary legs={legs} />
                 <ChartViz legs={legs} stockPrice={currentPrice} /></div>
                 <StrategyGreeks legs={legs} stockPrice={currentPrice} />
+                <TimeDecayChart legs={legs} stockPrice={currentPrice} />
                 <div id="scenario-section" className="scroll-mt-4"><ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} /></div>
                 <TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/>
                 <p className="text-xs text-gray-400">Probability analysis is intentionally unavailable pending independent validation of distribution assumptions and calendar behavior.</p>
