@@ -820,6 +820,10 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR72 Legs toolbar compact on phones (144 px -> 80 px at 375 px); full names stay as labels.
    AR73 Whole-position tools fold on phones (178 px -> 32 px); the assignment watch stays out.
    AR74 Greeks by leg: sticky leg column when the table scrolls sideways.
+   AR75 Saved strategies: sort by newest (unknown dates last), name (natural order) or symbol.
+   AR76 Saved strategies: "Back up all" downloads one JSON array; Import JSON restores it (each
+        entry validated like stored data; ids already saved are skipped, so restoring twice adds
+        nothing) and reports added / already saved / invalid counts.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
