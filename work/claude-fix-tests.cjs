@@ -726,6 +726,15 @@ test('AR36 Greeks by leg: rows sum to the position totals; stock delta is 100 pe
   assert(Math.abs(rows[2].delta-100)<1e-9,'stock lot delta 100: '+rows[2].delta);assert(rows[1].delta<0&&rows[1].theta>0,'short call: negative delta, positive theta');
   assert(html.includes('aria-label="Greeks by leg"'));assert(html.includes('{legs.length > 1 && <details'));});
 
+test('AR37 what-if presets: expected-move edges and spot at expiry, IV crush tomorrow',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR26: one-standard-deviation','      const buildColorChartData')+slice('      // AR28: P/L at one target','      const ScenarioLab')+';globalThis.wp=whatIfPresets;',ctx);
+  const call={type:'Call',action:'Buy',strike:100,expiry:365,iv:20,price:5,contracts:1};
+  const p=JSON.parse(JSON.stringify(ctx.wp([call],100)));
+  assert.deepEqual(p,[{label:'−1σ at expiry',price:80,days:365,iv:0},{label:'Spot at expiry',price:100,days:365,iv:0},{label:'+1σ at expiry',price:120,days:365,iv:0},{label:'IV −10 tomorrow',price:100,days:1,iv:-10}]);
+  assert.equal(ctx.wp([{...call,expiry:.5}],100).some(x=>x.label==='IV −10 tomorrow'),false,'no crush preset when expiry is within a day');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.wp([{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1}],100))),[]);
+  assert(html.includes('aria-label="What-if presets"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

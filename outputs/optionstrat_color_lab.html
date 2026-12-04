@@ -1648,6 +1648,21 @@
         const risk = typeof maxLoss === 'number' && maxLoss < -0.005 ? -maxLoss : null;
         return { pl, perLeg, returnOnRisk: risk ? pl / risk : null, pastExpiry: days > horizon };
       };
+      // AR37: one-tap what-if presets: the expected-move edges and spot at first expiry, and an
+      // earnings-style IV crush tomorrow. Prices rounded to cents.
+      const whatIfPresets = (legs, spot) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return [];
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const em = expectedMoveRange(legs, spot);
+        const cents = v => Math.round(v * 100) / 100;
+        const out = [];
+        if (em) out.push({ label: '−1σ at expiry', price: cents(em.lo), days: Math.ceil(horizon), iv: 0 });
+        out.push({ label: 'Spot at expiry', price: cents(spot), days: Math.ceil(horizon), iv: 0 });
+        if (em) out.push({ label: '+1σ at expiry', price: cents(em.hi), days: Math.ceil(horizon), iv: 0 });
+        if (horizon > 1) out.push({ label: 'IV −10 tomorrow', price: cents(spot), days: 1, iv: -10 });
+        return out;
+      };
       const legLabel = l => `${l.action} ${l.contracts} ${l.type}${l.type !== OptionType.Stock ? ` ${l.strike} · ${l.expiry}d` : ''}`;
       const ScenarioLab = ({legs, stockPrice, meta = {}}) => {
         const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice), [legs, stockPrice]);
@@ -1683,6 +1698,10 @@
         const num = (set, ok) => raw => { const v = Number(raw); if (!ok(v)) return false; set(v); };
         return <div className="mt-4 rounded-lg border border-gray-700 p-3" aria-label="What-if calculator" role="group">
           <p className="lab-kicker">What if</p>
+          <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="What-if presets">
+            {whatIfPresets(legs, stockPrice).map(p => <button key={p.label} type="button" onClick={() => { setPrice(p.price); setDays(p.days); setIvs(p.iv); }}
+              className="tap-28 px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-600 text-xs text-gray-100">{p.label}</button>)}
+          </div>
           <div className="grid grid-cols-3 gap-2 mt-2 text-xs text-gray-300">
             <label>Price<NumberField aria-label="What-if price" invalidHint="Enter a price above 0" value={Number(target.toFixed(2))} onCommit={num(setPrice, v => v > 0 && v < 1e6)} className={field} /></label>
             <label>Days from now<NumberField aria-label="What-if days from now" inputMode="numeric" invalidHint="Enter whole days, 0 to 3650" value={days} onCommit={num(setDays, v => Number.isInteger(v) && v >= 0 && v <= 3650)} className={field} /></label>
