@@ -848,6 +848,9 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         the same amount the P/L curve deducts.
    AR89 Greeks in plain words: theta pace toward max profit (demo: 1.7% a day, 50% in ~30 days at
         today's pace, if price and IV hold).
+   AR90 Saved strategies: sort by "P/L now" (best first; other tickers last, newest first).
+   AR91 Saved strategies: each card shows the entry debit / credit (Debit $1,400.00, Credit $664.00).
+   AR92 Payoff chart: the % key toggles $ P/L / % of risk (listed in the ? shortcuts; 11 entries).
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
