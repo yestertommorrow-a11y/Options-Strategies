@@ -698,6 +698,15 @@ test('AR33 keyboard shortcuts: / ? L C S map to actions; ignored while typing, i
   for(const [,id] of [[0,'legs-section'],[0,'chart-section'],[0,'scenario-section']])assert(html.includes(`id="${id}"`),id);
   assert.equal(ctx.sc.SHORTCUTS.length,6);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
 
+test('AR34 provenance and pricing panels collapse on small screens with a one-line gist; warnings stay visible',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR34: on phones','      const MobileDock')+';globalThis.pn={startPanelsOpen,pricingGist};',ctx);
+  assert.equal(ctx.pn.pricingGist({rate:.05,dividend:.0125,commission:.65,slippage:0}),'5% rate · 1.25% yield · $0.65/contract · $0.00 slippage');
+  assert.equal(ctx.pn.startPanelsOpen(),true,'no window: open (server render / tests)');
+  ctx.window={matchMedia:q=>({matches:q==='(min-width: 1024px)'&&ctx.wide})};ctx.wide=false;assert.equal(ctx.pn.startPanelsOpen(),false,'phone starts collapsed');ctx.wide=true;assert.equal(ctx.pn.startPanelsOpen(),true,'laptop starts open');
+  assert.equal((html.match(/<details open=\{panelsOpen\}/g)||[]).length,2);
+  const prov=html.slice(html.indexOf('aria-label="Data provenance"'),html.indexOf('aria-label="Shared pricing and costs"'));
+  assert(prov.indexOf('</details>')<prov.indexOf('{loadNotice &&'),'load notice is outside the collapsible part');assert(prov.indexOf('</details>')<prov.indexOf('{draftSymbol!==symbol'),'ticker warning stays visible');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
