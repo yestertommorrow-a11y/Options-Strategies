@@ -2049,9 +2049,9 @@
         const handleIvChange = (delta) => setIvAdjustment((p) => Math.max(-50, Math.min(p + delta, 50)));
         // AR78: one action puts the chart back to its starting view.
         const resetView = () => { setSimulatedDays(0); setIvAdjustment(0); setZoom('auto'); setShowStock(false); setShowLegs(false); };
-        const chartKeysRef = useRef(null); chartKeysRef.current = { handleDayChange, handleIvChange, resetView };
+        const chartKeysRef = useRef(null); chartKeysRef.current = { handleDayChange, handleIvChange, resetView, togglePct: () => { if (base != null) setPctMode(m => !m); } };
         useEffect(() => {
-          const onKey = e => { const a = chartKeyFor(e); if (!a) return; e.preventDefault(); if (a.reset) chartKeysRef.current.resetView(); else if (a.days) chartKeysRef.current.handleDayChange(a.days); else chartKeysRef.current.handleIvChange(a.iv); };
+          const onKey = e => { const a = chartKeyFor(e); if (!a) return; e.preventDefault(); if (a.reset) chartKeysRef.current.resetView(); else if (a.pct) chartKeysRef.current.togglePct(); else if (a.days) chartKeysRef.current.handleDayChange(a.days); else chartKeysRef.current.handleIvChange(a.iv); };
           window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
         }, []);
 
@@ -2891,13 +2891,13 @@
       // AR38: tickers that loaded successfully this session, newest first (memory only; never stored).
       const pushRecent = (list, sym, max = 6) => (typeof sym === 'string' && /^[A-Z0-9.^/-]{1,20}$/.test(sym)) ? [sym, ...list.filter(x => x !== sym)].slice(0, max) : list;
       // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
-      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit'], ['Ctrl+Y / Ctrl/Cmd+Shift+Z', 'Redo leg edit'], ['[ and ]', 'Payoff chart: one day earlier / later'], ['- and =', 'Payoff chart: IV shift down / up 1 point'], ['0', 'Payoff chart: reset view (today, IV unchanged, auto range)']];
+      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit'], ['Ctrl+Y / Ctrl/Cmd+Shift+Z', 'Redo leg edit'], ['[ and ]', 'Payoff chart: one day earlier / later'], ['- and =', 'Payoff chart: IV shift down / up 1 point'], ['0', 'Payoff chart: reset view (today, IV unchanged, auto range)'], ['%', 'Payoff chart: $ P/L or % of risk']];
       // AR67: chart keys, handled by the payoff chart itself (it owns the day and IV sliders). Same
       // guards as the other single-key shortcuts.
       const chartKeyFor = e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return null;
         if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;
-        return { '[': { days: -1 }, ']': { days: 1 }, '-': { iv: -1 }, '=': { iv: 1 }, '+': { iv: 1 }, '0': { reset: true } }[String(e.key)] || null;
+        return { '[': { days: -1 }, ']': { days: 1 }, '-': { iv: -1 }, '=': { iv: 1 }, '+': { iv: 1 }, '0': { reset: true }, '%': { pct: true } }[String(e.key)] || null;
       };
       const shortcutFor = e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return null;

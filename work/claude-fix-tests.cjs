@@ -698,7 +698,7 @@ test('AR33 keyboard shortcuts: / ? L C S map to actions; ignored while typing, i
   assert.equal(f({key:'c',target:field}),null,'typing a c into a field');assert.equal(f({key:'s',ctrlKey:true,target:body}),null,'Ctrl+S left to the browser');
   assert.equal(f({key:'S',shiftKey:true,target:body}),null);assert.equal(f({key:'x',target:body}),null);
   for(const [,id] of [[0,'legs-section'],[0,'chart-section'],[0,'scenario-section']])assert(html.includes(`id="${id}"`),id);
-  assert.equal(ctx.sc.SHORTCUTS.length,10);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
+  assert.equal(ctx.sc.SHORTCUTS.length,11);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
 
 test('AR34 provenance and pricing panels collapse on small screens with a one-line gist; warnings stay visible',()=>{
   const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR34: on phones','      const MobileDock')+';globalThis.pn={startPanelsOpen,pricingGist};',ctx);
@@ -1151,6 +1151,12 @@ test('AR90 sort saved by P/L now: best first, other tickers last (newest first)'
 
 test('AR91 saved cards show the entry debit / credit',()=>{
   assert(html.includes("<span data-testid=\"saved-net-entry\"> • {(n => (Math.abs(n) < 0.005 ? 'Even' : n < 0 ? `Debit ${formatCurrency(-n)}` : `Credit ${formatCurrency(n)}`))(netEntry(strategy.legs))}</span>"));});
+
+test('AR92 % key toggles the chart between $ and % of risk (no-op when risk is unlimited)',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.ck=chartKeyFor;globalThis.sc=SHORTCUTS;',ctx);
+  const ev=(key,o={})=>({key,target:{closest:()=>o.inField?{}:null},...o});
+  assert.deepEqual({...ctx.ck(ev('%'))},{pct:true});assert.equal(ctx.ck(ev('%',{inField:true})),null);
+  assert(ctx.sc.some(r=>r[0]==='%'));assert(html.includes('togglePct: () => { if (base != null) setPctMode(m => !m); }'));assert(html.includes('else if (a.pct) chartKeysRef.current.togglePct();'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
