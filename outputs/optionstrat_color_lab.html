@@ -225,6 +225,27 @@
         CashSecuredPut: 'Cash-Secured Put',
         ButterflyCall: 'Butterfly (Call)',
       };
+      // AR71: one line per template: the market view it expresses and its risk shape (general
+      // descriptions of the structure, not recommendations).
+      const TEMPLATE_INFO = {
+        'Long Call': 'Bullish. Pay a premium; loss limited to it, gain open-ended above the strike.',
+        'Long Put': 'Bearish. Pay a premium; loss limited to it, gains as price falls below the strike.',
+        'Covered Call (Buy-Write)': 'Neutral to mildly bullish. Shares plus a short call: income, upside capped.',
+        'Protective Put': 'Bullish with insurance. Shares plus a long put: downside limited below the strike.',
+        "Poor Man's Covered Call": 'Mildly bullish. Long deep call (longer expiry) instead of shares, short near call.',
+        'Calendar Spread (Call)': 'Neutral near the strike; gains from the short call decaying faster. Sensitive to IV.',
+        'Calendar Spread (Put)': 'Neutral near the strike; gains from the short put decaying faster. Sensitive to IV.',
+        'Vertical Spread (Debit)': 'Directional with defined risk: pay a debit, gain capped at the strike width.',
+        'Vertical Spread (Credit)': 'Directional with defined risk: collect a credit, keep it if price stays on side.',
+        'Iron Condor': 'Neutral, range-bound. Collect a credit; defined loss beyond either wing.',
+        'Iron Butterfly': 'Neutral, pinned near the strike. Larger credit than a condor, narrower profit zone.',
+        'Jade Lizard': 'Neutral to bullish. Short put plus short call spread; no upside risk if credit exceeds width.',
+        'Straddle': 'Expects a big move either way. Pay two premiums; loses if price stays near the strike.',
+        'Strangle': 'Expects a big move either way, cheaper than a straddle; needs a larger move.',
+        'Collar': 'Protect shares cheaply: long put paid for by a short call. Range of outcomes is capped.',
+        'Cash-Secured Put': 'Neutral to bullish. Collect a premium; may buy shares at the strike (cash set aside).',
+        'Butterfly (Call)': 'Neutral, pinned at the middle strike. Small debit; most profit near expiry at the body.',
+      };
 
       /* ================================================================
          STEP 1 — AGENT CHARTER & GOVERNANCE CONSTANTS
@@ -3504,6 +3525,7 @@
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
+                  {TEMPLATE_INFO[strategyType] && <p data-testid="template-info" className="text-xs text-gray-300 mt-2">{TEMPLATE_INFO[strategyType]}</p>}
                 </div>
 
                 <section className="lab-panel text-xs" aria-label="Data provenance"><details open={panelsOpen} className="group space-y-2"><summary className="cursor-pointer list-none flex flex-wrap items-baseline justify-between gap-x-3"><span className="lab-kicker">Active strategy · {symbol}</span><span className="text-gray-400 group-open:hidden">{market?.source || underlyingSource} ▸</span></summary>

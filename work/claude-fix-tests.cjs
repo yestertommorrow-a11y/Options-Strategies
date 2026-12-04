@@ -1013,6 +1013,13 @@ test('AR70 templates: Long Put builds a put; Collar, Cash-Secured Put and Call B
   assert.equal(sig(ctx.build(T.ButterflyCall,100)),'Buy 1 Call 95 | Sell 2 Call 100 | Buy 1 Call 105');
   for(const v of Object.values(T))if(v!==T.Custom&&v!==T.LongCall)assert.notEqual(sig(ctx.build(v,100)),'Buy 1 Call 100',`${v} falls through to the default`);});
 
+test('AR71 template descriptions: every template except Custom has one short line',()=>{
+  const ctx=featureCtx();vm.runInContext('globalThis.ti=TEMPLATE_INFO;',ctx);
+  const T=vm.runInContext('StrategyTemplate',ctx);
+  for(const v of Object.values(T)){if(v===T.Custom){assert(!(v in ctx.ti));continue;}assert(typeof ctx.ti[v]==='string'&&ctx.ti[v].length>20&&ctx.ti[v].length<=110,`${v}: ${ctx.ti[v]}`);}
+  assert.equal(Object.keys(ctx.ti).length,Object.values(T).length-1,'no stale entries');
+  assert(html.includes('data-testid="template-info"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
