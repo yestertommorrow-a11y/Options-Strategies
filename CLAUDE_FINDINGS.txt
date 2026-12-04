@@ -808,6 +808,14 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR63 prefers-reduced-motion also turns off scripted smooth scrolling (dock, shortcuts, compare).
    AR64 Mobile dock marks the section being read (aria-current). Note: scripted scrolls in a
         hidden browser pane deliver scroll events late; verified with real wheel scrolling.
+   AR65 Payoff chart: breakevens over time (today, halfway, first expiry; modeled, IV unchanged).
+   AR66 Chart legend lists the optional series (same-delta stock, 50% target / stop); wraps.
+   AR67 Chart keys: [ ] step days passed, - = step the IV shift; the ? list shows them and redo.
+   AR68 Copy summary includes the breakevens-over-time line.
+   AR69 Scenario grid: sticky spot-move column when it scrolls sideways; today-at-spot outlined.
+   AR70 BUG FIX: the Long Put template built a long call (no case in the template switch).
+        Added Collar, Cash-Secured Put and Butterfly (Call) templates; a check now fails if any
+        template falls through to the default.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
