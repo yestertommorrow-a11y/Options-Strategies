@@ -779,6 +779,10 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR45 Summary: max return on risk (e.g. 41.9% on $1,586.00 at risk); hidden when unlimited.
    AR46 Saved strategies: "Compare as A" puts a saved strategy (aged to today, its saved spot
         kept for the drift note) into Trade comparison against the builder.
+   AR47 "Install app" button when the browser offers installation (Chrome / Edge / Android);
+        used once. Verified with a synthetic beforeinstallprompt event.
+   AR48 "Copy summary": plain-text legs, max profit/loss, breakevens, Greeks, source and a
+        not-advice line (dialog fallback when the clipboard is blocked).
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT

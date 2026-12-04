@@ -21,7 +21,7 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
 - Data provenance on every leg (market midpoint, model, manual, imported) with timestamps.
 - Save strategies (session only, or opt-in `localStorage`), export/import them as JSON.
 - Share a strategy as a link (the data stays in the link's `#` fragment; nothing is uploaded),
-  or save the payoff chart as a PNG (share sheet on phones).
+  copy a plain-text summary, or save the payoff chart as a PNG (share sheet on phones).
 - Expected-move band (±1σ to first expiry), a what-if calculator with presets, a time-decay
   chart with the 50%-profit day, Greeks by leg, breakeven distance from spot, an A-vs-B overlay
   chart, max return on risk, and whole-position tools (size ×2 / ½, shift all strikes, roll
