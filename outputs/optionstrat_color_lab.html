@@ -2408,6 +2408,8 @@
         profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
         loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
       });
+      // AR38: tickers that loaded successfully this session, newest first (memory only; never stored).
+      const pushRecent = (list, sym, max = 6) => (typeof sym === 'string' && /^[A-Z0-9.^/-]{1,20}$/.test(sym)) ? [sym, ...list.filter(x => x !== sym)].slice(0, max) : list;
       // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
       const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit']];
       const shortcutFor = e => {
@@ -2466,6 +2468,7 @@
         const undo=()=>{if(history.length){commitLegs(history[history.length-1]);setHistory(history.slice(0,-1));setStrategyType(StrategyTemplate.Custom);}};
         const [compareSnapshot,setCompareSnapshot]=useState(null);
         const [panelsOpen] = useState(startPanelsOpen);
+        const [recentTickers, setRecentTickers] = useState([]);
         // AR33: keyboard shortcuts (see SHORTCUTS).
         useEffect(()=>{
           const onKey=e=>{
@@ -2815,6 +2818,8 @@
           // eslint-disable-next-line react-hooks/exhaustive-deps
         }, []);
 
+        // AR38: market is replaced only by a successful live load, together with the symbol it belongs to.
+        useEffect(() => { if (market) setRecentTickers(r => pushRecent(r, symbol)); }, [market]); // eslint-disable-line react-hooks/exhaustive-deps
         // --- STEP 4, 6, 3 — Governed fetch flow ---
         const handleFetchData = async () => {
           if (!externalCallsEnabled) {
@@ -3063,6 +3068,13 @@
 
             <CharterBanner onOpen={() => setGovernanceOpen(true)} />
 
+            {recentTickers.some(t => t !== symbol) && (
+              <nav aria-label="Recent tickers" className="max-w-7xl mx-auto px-4 md:px-6 pt-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-gray-400">Recent:</span>
+                {recentTickers.filter(t => t !== symbol).map(t => <button key={t} type="button" disabled={marketLoading || isLoading} onClick={() => handleYahooFetch(t)}
+                  title={`Load ${t} (live quote through the relays)`} className="tap-28 px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-600 font-mono text-gray-100 disabled:opacity-40">{t}</button>)}
+              </nav>
+            )}
             <main className="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-5 space-y-6">
                 <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">

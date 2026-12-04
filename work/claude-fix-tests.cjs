@@ -735,6 +735,13 @@ test('AR37 what-if presets: expected-move edges and spot at expiry, IV crush tom
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.wp([{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1}],100))),[]);
   assert(html.includes('aria-label="What-if presets"'));});
 
+test('AR38 recent tickers: newest first, de-duplicated, capped, valid symbols only, memory only',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR38: tickers that loaded','      // AR33: single-key shortcuts')+';globalThis.pr=pushRecent;',ctx);const P=(l,s)=>JSON.parse(JSON.stringify(ctx.pr(l,s)));
+  assert.deepEqual(P([],'SPY'),['SPY']);assert.deepEqual(P(['SPY','QQQ'],'QQQ'),['QQQ','SPY']);
+  assert.deepEqual(P(['A','B','C','D','E','F'],'G'),['G','A','B','C','D','E']);assert.deepEqual(P(['SPY'],'<x>'),['SPY']);assert.deepEqual(P(['SPY'],''),['SPY']);assert.deepEqual(P(['SPY'],'^SPX'),['^SPX','SPY']);
+  const app=html.slice(html.indexOf('      const App = () => {'));assert(!/localStorage[^;\n]*recent/i.test(app),'not persisted');
+  assert(html.includes('<nav aria-label="Recent tickers"'));assert(html.includes('onClick={() => handleYahooFetch(t)}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
