@@ -869,6 +869,16 @@ test('AR53 saved strategy filter: every word must match name, symbol or note; em
   assert.equal(ctx.fs(list,'QQQ').length,2);assert.equal(ctx.fs(list,'tesla').length,0);
   assert(html.includes('aria-label="Filter saved strategies"'));assert(html.includes('{shown.map((strategy) => ('));});
 
+test('AR54 Greeks in plain words: share-equivalent, decay, vega and a delta-gamma one-day move',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const signedCurrency','      // D1: a filename part')+slice('      // AR54: the position Greeks','      const StrategyGreeks')+';globalThis.gw=greeksInWords;',ctx);
+  const w=ctx.gw({delta:-3.07,gamma:-.0062,theta:18.78,vega:-83.78},'SPY',10);
+  assert.equal(w[0],'Moves like shorting about 3 shares of SPY.');assert.equal(w[1],'Earns about $18.78 a day from time decay if nothing else changes.');
+  assert.equal(w[2],'A 1-point rise in implied volatility would cost about $83.78.');
+  assert.equal(w[3],'A typical one-day move of ±$10.00 changes P/L by about -$31.01 if up and +$30.39 if down.');
+  const n=ctx.gw({delta:.2,gamma:0,theta:0,vega:0},'QQQ',0);assert.equal(n.length,1);assert(n[0].startsWith('Close to direction-neutral'));
+  assert(ctx.gw({delta:50,gamma:0,theta:-2,vega:1},'X',0)[1].startsWith('Costs about $2.00'));
+  assert(html.includes('aria-label="Greeks in plain words"'));assert(html.includes('<StrategyGreeks legs={legs} stockPrice={currentPrice} symbol={symbol} />'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
