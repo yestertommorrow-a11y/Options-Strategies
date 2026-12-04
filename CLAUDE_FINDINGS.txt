@@ -840,6 +840,14 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR83 What-if: the days field shows its calendar date too.
    AR84 Payoff chart: text alternative (role img) with max profit / loss, breakevens, spot and
         the simulated day and IV shift, for screen readers.
+   AR85 Scenario Lab: "$" / "% of risk" toggle for the grid cells (-$1,586 reads -100%); the CSV
+        stays in dollars.
+   AR86 Summary: net debit / credit at entry (Iron Condor demo: net credit $664.00 received).
+   AR87 Copy summary: the net debit / credit line after the legs.
+   AR88 Summary: modeled round-trip costs beside it ($0.65/contract x 4 legs x 2 sides = $5.20),
+        the same amount the P/L curve deducts.
+   AR89 Greeks in plain words: theta pace toward max profit (demo: 1.7% a day, 50% in ~30 days at
+        today's pace, if price and IV hold).
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
