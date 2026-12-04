@@ -1975,6 +1975,11 @@
 
         const handleDayChange = (delta) => setSimulatedDays((p) => Math.max(0, Math.min(p + delta, maxExpiry)));
         const handleIvChange = (delta) => setIvAdjustment((p) => Math.max(-50, Math.min(p + delta, 50)));
+        const chartKeysRef = useRef(null); chartKeysRef.current = { handleDayChange, handleIvChange };
+        useEffect(() => {
+          const onKey = e => { const a = chartKeyFor(e); if (!a) return; e.preventDefault(); if (a.days) chartKeysRef.current.handleDayChange(a.days); else chartKeysRef.current.handleIvChange(a.iv); };
+          window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+        }, []);
 
         const handleMouseDown = (e) => {
           if ((e.target).closest('button') || (e.target).closest('input')) return;
@@ -2748,7 +2753,14 @@
       // AR38: tickers that loaded successfully this session, newest first (memory only; never stored).
       const pushRecent = (list, sym, max = 6) => (typeof sym === 'string' && /^[A-Z0-9.^/-]{1,20}$/.test(sym)) ? [sym, ...list.filter(x => x !== sym)].slice(0, max) : list;
       // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
-      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit']];
+      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit'], ['Ctrl+Y / Ctrl/Cmd+Shift+Z', 'Redo leg edit'], ['[ and ]', 'Payoff chart: one day earlier / later'], ['- and =', 'Payoff chart: IV shift down / up 1 point']];
+      // AR67: chart keys, handled by the payoff chart itself (it owns the day and IV sliders). Same
+      // guards as the other single-key shortcuts.
+      const chartKeyFor = e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return null;
+        if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;
+        return { '[': { days: -1 }, ']': { days: 1 }, '-': { iv: -1 }, '=': { iv: 1 }, '+': { iv: 1 } }[String(e.key)] || null;
+      };
       const shortcutFor = e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return null;
         if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;

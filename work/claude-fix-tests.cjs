@@ -697,7 +697,7 @@ test('AR33 keyboard shortcuts: / ? L C S map to actions; ignored while typing, i
   assert.equal(f({key:'c',target:field}),null,'typing a c into a field');assert.equal(f({key:'s',ctrlKey:true,target:body}),null,'Ctrl+S left to the browser');
   assert.equal(f({key:'S',shiftKey:true,target:body}),null);assert.equal(f({key:'x',target:body}),null);
   for(const [,id] of [[0,'legs-section'],[0,'chart-section'],[0,'scenario-section']])assert(html.includes(`id="${id}"`),id);
-  assert.equal(ctx.sc.SHORTCUTS.length,6);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
+  assert.equal(ctx.sc.SHORTCUTS.length,9);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
 
 test('AR34 provenance and pricing panels collapse on small screens with a one-line gist; warnings stay visible',()=>{
   const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR34: on phones','      const MobileDock')+';globalThis.pn={startPanelsOpen,pricingGist};',ctx);
@@ -982,6 +982,14 @@ test('AR66 chart legend lists optional series: same-delta stock and 50% target /
   const leg=slice('            <div aria-label="Chart legend"','          </>');
   assert(leg.includes('{showStock && <div className="flex items-center gap-2" data-testid="legend-stock">'));assert(leg.includes('strokeDasharray="8 3 2 3"'),'same dash as the line');
   assert(leg.includes('data-testid="legend-exit"'));assert(leg.includes('strokeDasharray="1 4"'));assert(leg.includes('flex-wrap'),'wraps on phones');});
+
+test('AR67 chart keys: [ ] step days, - = step IV; ignored in fields, dialogs and with modifiers',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.ck=chartKeyFor;',ctx);
+  const ev=(key,o={})=>({key,target:{closest:()=>o.inField?{}:null},...o});
+  assert.deepEqual({...ctx.ck(ev('['))},{days:-1});assert.deepEqual({...ctx.ck(ev(']'))},{days:1});
+  assert.deepEqual({...ctx.ck(ev('-'))},{iv:-1});assert.deepEqual({...ctx.ck(ev('='))},{iv:1});assert.deepEqual({...ctx.ck(ev('+'))},{iv:1});
+  assert.equal(ctx.ck(ev('[',{inField:true})),null);assert.equal(ctx.ck(ev(']',{ctrlKey:true})),null);assert.equal(ctx.ck(ev('x')),null);
+  assert(html.includes('const a = chartKeyFor(e); if (!a) return;'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
