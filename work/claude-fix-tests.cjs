@@ -806,6 +806,13 @@ test('AR46 compare a saved strategy as A: aged to today, its saved spot kept for
   assert(Math.abs(snap.legs[0].expiry-30)<1e-6,'aged from 40 to 30 days: '+snap.legs[0].expiry);assert.notStrictEqual(snap.legs[0],saved.legs[0],'copied');assert.equal(saved.legs[0].expiry,40,'saved record untouched');
   assert(html.includes('onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved));'));assert(html.includes('<div id="compare-section"'));});
 
+test('AR47 install button: shown only when the browser offers install; prompt used once; outcome reported',async()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR47: keep the browser','      // AR38: tickers that loaded')+';globalThis.ip=runInstallPrompt;',ctx);
+  let prompted=0;const offer=o=>({prompt:async()=>{prompted++;},userChoice:Promise.resolve({outcome:o})});
+  assert.equal(await ctx.ip(offer('accepted')),'installed');assert.equal(await ctx.ip(offer('dismissed')),'dismissed');assert.equal(prompted,2);
+  assert.equal(await ctx.ip(null),'unavailable');assert.equal(await ctx.ip({}),'unavailable');
+  assert(html.includes("window.addEventListener('beforeinstallprompt', offer)"));assert(html.includes('{installOffer && <button'));assert(html.includes('setInstallOffer(null);'),'one use');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
