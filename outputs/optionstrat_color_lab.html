@@ -2652,9 +2652,18 @@
         if (!words.length) return list;
         return list.filter(s => { const hay = `${s.name} ${s.symbol} ${s.note || ''}`.toLowerCase(); return words.every(w => hay.includes(w)); });
       };
+      // AR75: sort saved strategies (a copy): newest first (unknown dates last), by name, or by symbol
+      // then newest.
+      const sortSaved = (list, key) => {
+        const t = s => (Number.isFinite(s.timestamp) ? s.timestamp : -Infinity);
+        const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true });
+        const cmp = { newest: (a, b) => t(b) - t(a), name: byName, symbol: (a, b) => String(a.symbol).localeCompare(String(b.symbol)) || t(b) - t(a) }[key];
+        return cmp ? list.slice().sort(cmp) : list;
+      };
       const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote }) => {
         const [query, setQuery] = useState('');
-        const shown = filterSaved(strategies, query);
+        const [sortKey, setSortKey] = useState('newest');
+        const shown = sortSaved(filterSaved(strategies, query), sortKey);
         const exportToJSON = (strategy) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
@@ -2686,6 +2695,9 @@
                 {strategies.length > 2 && <div className="flex items-center gap-2 px-1">
                   <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
                     className="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded px-2.5 py-2 text-sm text-white" />
+                  <select aria-label="Sort saved strategies" value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-gray-900 border border-gray-700 rounded px-1.5 py-2 text-xs text-gray-200">
+                    <option value="newest">Newest</option><option value="name">Name</option><option value="symbol">Symbol</option>
+                  </select>
                   <span data-testid="saved-count" className="text-[11px] text-gray-400 whitespace-nowrap">{shown.length} of {strategies.length}</span>
                 </div>}
                 {!shown.length && <p className="text-xs text-gray-400 px-1">No saved strategy matches “{query}”.</p>}

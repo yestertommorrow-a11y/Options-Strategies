@@ -1035,6 +1035,14 @@ test('AR74 Greeks by leg: leg names stay in view when the table scrolls sideways
   const tbl=slice('<table className="w-full font-mono" aria-label="Greeks by leg">','</table>');
   assert.equal(tbl.split('sticky left-0 z-10 bg-tasty-panel').length-1,3,'header, rows and total');});
 
+test('AR75 sort saved strategies: newest (unknown last), name (natural), symbol then newest; input untouched',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR75: sort saved strategies','      const SavedStrategies')+';globalThis.ss=sortSaved;',ctx);
+  const L=[{name:'condor 10',symbol:'SPY',timestamp:3},{name:'Condor 9',symbol:'QQQ',timestamp:null},{name:'apple call',symbol:'AAPL',timestamp:5},{name:'b',symbol:'SPY',timestamp:7}];
+  const names=k=>ctx.ss(L,k).map(s=>s.name).join(',');
+  assert.equal(names('newest'),'b,apple call,condor 10,Condor 9');assert.equal(names('name'),'apple call,b,Condor 9,condor 10');
+  assert.equal(names('symbol'),'apple call,Condor 9,b,condor 10');assert.equal(ctx.ss(L,'other'),L);assert.equal(L[0].name,'condor 10','input order kept');
+  assert(html.includes('aria-label="Sort saved strategies"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
