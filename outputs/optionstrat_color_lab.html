@@ -1773,6 +1773,9 @@
           return { day: d, breakevens: out.map(v => Math.round(v * 100) / 100) };
         });
       };
+      // AR82: the calendar date the days slider points at ("Dec 14"), so T+N reads as a date.
+      const simDateLabel = (days, now = Date.now(), { locale, timeZone } = {}) =>
+        new Date(now + days * 86400000).toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone });
       // AR81: P/L as a percent of capital at risk (the modeled max loss). Null when the loss is
       // unlimited or zero, so the chart stays in dollars.
       const riskBase = metrics => (typeof metrics.maxLoss === 'number' && metrics.maxLoss < 0 ? -metrics.maxLoss : null);
@@ -2105,7 +2108,7 @@
               <div className="flex flex-wrap gap-4 select-none">
                 <div className="flex items-center gap-2 sm:gap-4 max-w-full bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700 shadow-inner">
                   <div className="flex items-center gap-2 text-xs text-tasty-accent font-bold uppercase tracking-wider min-w-[64px] sm:min-w-[80px]">
-                    <Clock size={14} /><span>T+{simulatedDays} Days</span>
+                    <Clock size={14} /><span>T+{simulatedDays} Days</span><span data-testid="sim-date" className="font-normal normal-case text-gray-400">{simDateLabel(simulatedDays)}</span>
                   </div>
                   <div className="h-4 w-px bg-gray-700 mx-1"></div>
                   <div className="flex items-center gap-2">

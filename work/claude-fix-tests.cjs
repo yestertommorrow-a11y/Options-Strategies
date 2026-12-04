@@ -1094,6 +1094,12 @@ test('AR81 P/L as % of risk: base is the modeled max loss; unavailable when unli
   assert.equal(ctx.pr.pctOfRisk(664,1586),'+42%');assert.equal(ctx.pr.pctOfRisk(-1586,1586),'-100%');assert.equal(ctx.pr.pctOfRisk(0.5,1586),'+0.0%');assert.equal(ctx.pr.pctOfRisk(100,1586),'+6.3%');
   assert(html.includes('tickFormatter={v => (showPct ? pctOfRisk(v, base) :'));assert(html.includes('disabled={base == null} onClick={() => setPctMode(m => !m)}'));});
 
+test('AR82 days slider shows the calendar date it points at',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR82: the calendar date','      // AR81: P/L as a percent')+';globalThis.sd=simDateLabel;',ctx);
+  const now=Date.UTC(2026,11,4,15),o={locale:'en-US',timeZone:'UTC'};
+  assert.equal(ctx.sd(0,now,o),'Dec 4');assert.equal(ctx.sd(10,now,o),'Dec 14');assert.equal(ctx.sd(45,now,o),'Jan 18');
+  assert(html.includes('data-testid="sim-date"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
