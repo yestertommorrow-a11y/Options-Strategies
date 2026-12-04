@@ -612,6 +612,17 @@ test('AR25 share link round-trips a strategy through the URL fragment and reject
   ctx.big='#s='+'A'.repeat(20001);assert.throws(()=>vm.runInContext('decodeShareHash(big)',ctx),/too long/);
   assert(html.includes('onClick={shareStrategy}'),'share button');assert(html.includes('decodeShareHash(window.location.hash)'),'opens shared links');});
 
+test('AR26 expected-move band: 1-sigma range to first expiry, P/L at its edges, hidden without options',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR26: one-standard-deviation','      const buildColorChartData')+';globalThis.em=expectedMoveRange;',ctx);
+  const call={type:'Call',action:'Buy',strike:100,expiry:365,iv:20,price:5,contracts:1};
+  const r=ctx.em([call],100);assert(Math.abs(r.move-20)<1e-9,'move '+r.move);assert.equal(r.lo,80);assert.equal(r.hi,120);
+  ctx.call=call;assert(Math.abs(r.plHi-vm.runInContext("calculateLegProfit(call,120,365,0)",ctx))<1e-9);assert(Math.abs(r.plLo-(-500))<1e-6,'max loss at low edge '+r.plLo);
+  const half=ctx.em([call],100,365-91.25);assert(Math.abs(half.move-10)<1e-9,'time slider shrinks the band');
+  assert(Math.abs(ctx.em([call],100,0,-10).move-10)<1e-9,'IV shift applies');
+  assert.equal(ctx.em([{...call,type:'Stock',expiry:0}],100),null);assert.equal(ctx.em([call],100,365),null);assert.equal(ctx.em([],100),null);
+  const far={...call,expiry:400,iv:90};assert(Math.abs(ctx.em([call,far],100).sigma-.2)<1e-12,'uses nearest-expiry legs');
+  assert(html.includes('<ReferenceArea x1={expMove.lo} x2={expMove.hi}'));assert(html.includes('data-testid="expected-move"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

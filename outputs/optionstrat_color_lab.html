@@ -169,7 +169,7 @@
       } from 'lucide-react';
       import {
         ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis,
-        CartesianGrid, Tooltip, ReferenceLine,
+        CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
       } from 'recharts';
       import { GoogleGenAI } from '@google/genai';
 
@@ -1589,6 +1589,21 @@
         const r = Math.max(strikeReach * 1.6, twoSigma) + 0.04;
         return Math.min(0.5, Math.max(0.1, Math.round(r * 100) / 100));
       };
+      // AR26: one-standard-deviation expected move to the first option expiry, from the nearest legs' IV
+      // and the days left after the time slider. About 68% of outcomes fall inside under the model.
+      const expectedMoveRange = (legs, spot, daysElapsed = 0, ivShift = 0) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return null;
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const near = options.filter(l => l.expiry === horizon);
+        const sigma = (near.reduce((sum, l) => sum + l.iv, 0) / near.length + ivShift) / 100;
+        const daysLeft = horizon - daysElapsed;
+        if (!(daysLeft > 0) || !(sigma > 0)) return null;
+        const move = spot * sigma * Math.sqrt(daysLeft / 365);
+        const lo = Math.max(0.01, spot - move), hi = spot + move;
+        const pl = x => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, horizon, 0), 0);
+        return { move, lo, hi, daysLeft, sigma, plLo: pl(lo), plHi: pl(hi) };
+      };
       const buildColorChartData = (legs, spot, days, ivShift) => {
         const raw = generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot));
         const options = legs.filter(l=>l.type!==OptionType.Stock);
@@ -1646,6 +1661,7 @@
           [legs, stockPrice, simulatedDays, ivAdjustment]);
 
         const maxExpiry = useMemo(() => (legs.length === 0 ? 30 : Math.max(...legs.map((l) => l.expiry))), [legs]);
+        const expMove = useMemo(() => expectedMoveRange(legs, stockPrice, simulatedDays, ivAdjustment), [legs, stockPrice, simulatedDays, ivAdjustment]);
 
         useEffect(() => { setSimulatedDays(d => Math.min(d, maxExpiry)); }, [maxExpiry]);
         const legValues = showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : [];
@@ -1769,6 +1785,7 @@
                       formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />
                   )}
                   {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
+                  {expMove && <ReferenceArea x1={expMove.lo} x2={expMove.hi} fill="#a78bfa" fillOpacity={0.08} stroke="#a78bfa" strokeOpacity={0.3} strokeDasharray="2 4" ifOverflow="hidden" />}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
@@ -1778,6 +1795,7 @@
             </div>
             {showLegs && <div className="flex flex-wrap gap-3 mt-3 text-xs" aria-label="Individual leg legend">{legs.map((leg,i)=><span key={leg.id} style={{color:LEG_COLORS[i%LEG_COLORS.length]}}>━━ Leg {i+1}: {leg.action} {leg.type}{leg.type!==OptionType.Stock ? ` $${leg.strike}` : ''} · T+{simulatedDays}</span>)}</div>}
             <p className="text-xs text-gray-400 text-center mt-3">Teal + profit / rose − loss at first expiry • amber dashed: simulated total P/L</p>
+            {expMove && <p data-testid="expected-move" className="text-xs text-violet-300 text-center mt-1">Violet band: expected move ±{formatCurrency(expMove.move)} ({formatCurrency(expMove.lo)}–{formatCurrency(expMove.hi)}) over {Math.round(expMove.daysLeft)} days at {(expMove.sigma*100).toFixed(1)}% IV, ≈68% under the model • P/L at first expiry at the edges: {formatCurrency(expMove.plLo)} / {formatCurrency(expMove.plHi)}</p>}
             <div className="flex justify-center gap-8 mt-2 text-xs font-bold uppercase tracking-widest">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-1 bg-tasty-accent shadow-[0_0_8px_rgba(0,208,156,0.4)]"></div>
