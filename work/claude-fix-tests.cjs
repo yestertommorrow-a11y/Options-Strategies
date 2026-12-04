@@ -1143,6 +1143,12 @@ test('AR89 theta pace toward max profit: positive theta and finite max profit on
   assert.equal(ctx.tp(-5,664),null);assert.equal(ctx.tp(5,'Unlimited'),null);assert.equal(ctx.tp(5,0),null);
   assert(html.includes('{pace && <li data-testid="theta-pace">{pace}</li>}'));});
 
+test('AR90 sort saved by P/L now: best first, other tickers last (newest first)',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR90: sort by modeled P/L now','      const SavedStrategies')+';globalThis.sp=sortByPLNow;',ctx);
+  const list=[{name:'a',timestamp:1,pl:-50},{name:'b',timestamp:5,pl:null},{name:'c',timestamp:2,pl:300},{name:'d',timestamp:9,pl:null},{name:'e',timestamp:3,pl:0}];
+  assert.deepEqual(ctx.sp(list,s=>s.pl).map(s=>s.name),['c','e','a','d','b']);assert.equal(list[0].name,'a','input untouched');
+  assert(html.includes('<option value="plNow">P/L now</option>'));assert(html.includes("sortKey === 'plNow' ? sortByPLNow("));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

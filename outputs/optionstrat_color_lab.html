@@ -2739,10 +2739,17 @@
         const cmp = { newest: (a, b) => t(b) - t(a), name: byName, symbol: (a, b) => String(a.symbol).localeCompare(String(b.symbol)) || t(b) - t(a) }[key];
         return cmp ? list.slice().sort(cmp) : list;
       };
+      // AR90: sort by modeled P/L now (best first). Strategies on another ticker have no figure and
+      // go last, newest first among them.
+      const sortByPLNow = (list, plOf) => {
+        const t = s => (Number.isFinite(s.timestamp) ? s.timestamp : -Infinity);
+        const rows = list.map(s => ({ s, pl: plOf(s) }));
+        return rows.sort((a, b) => (a.pl == null) - (b.pl == null) || (a.pl == null ? t(b.s) - t(a.s) : b.pl - a.pl)).map(r => r.s);
+      };
       const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote, symbol, spot }) => {
         const [query, setQuery] = useState('');
         const [sortKey, setSortKey] = useState('newest');
-        const shown = sortSaved(filterSaved(strategies, query), sortKey);
+        const shown = sortKey === 'plNow' ? sortByPLNow(filterSaved(strategies, query), s => savedPLNow(s, symbol, spot)) : sortSaved(filterSaved(strategies, query), sortKey);
         const exportToJSON = (strategy, fileName) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
@@ -2777,7 +2784,7 @@
                   <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
                     className="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded px-2.5 py-2 text-sm text-white" />
                   <select aria-label="Sort saved strategies" value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-gray-900 border border-gray-700 rounded px-1.5 py-2 text-xs text-gray-200">
-                    <option value="newest">Newest</option><option value="name">Name</option><option value="symbol">Symbol</option>
+                    <option value="newest">Newest</option><option value="name">Name</option><option value="symbol">Symbol</option><option value="plNow">P/L now</option>
                   </select>
                   <span data-testid="saved-count" className="text-[11px] text-gray-400 whitespace-nowrap">{shown.length} of {strategies.length}</span>
                 </div>}
