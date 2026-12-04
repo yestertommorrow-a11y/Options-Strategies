@@ -1708,6 +1708,9 @@
         if (typeof metrics.maxLoss === 'number' && metrics.maxLoss < 0) out.push(`${formatCurrency(metrics.maxLoss * share)} (${pct}% of max loss) ${where(levelCrossings(points, spot, metrics.maxLoss * share))}`);
         return out.length ? `Exit plan on the T+${days} curve: ${out.join('; ')}.` : null;
       };
+      // AR62: the stock position with the same delta today (shares = position delta), as a straight P/L
+      // line through spot, to show where the options gain or lose against plain shares.
+      const withStockLine = (points, spot, delta) => points.map(p => ({ ...p, stockPL: Math.round(delta * (p.price - spot) * 100) / 100 }));
       // AR50: chart zoom presets. 'auto' keeps the AR11 strategy-sized range; the others fix the
       // price axis to a share of spot so two strategies can be read at the same scale.
       const CHART_ZOOMS = [['auto', 'Auto'], [0.1, '±10%'], [0.25, '±25%'], [0.5, '±50%']];
@@ -1915,6 +1918,7 @@
       const ChartViz = ({ legs, stockPrice }) => {
         const chartMetrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
         const [showLegs, setShowLegs] = useState(false);
+        const [showStock, setShowStock] = useState(false);
         const [simulatedDays, setSimulatedDays] = useState(0);
         const [ivAdjustment, setIvAdjustment] = useState(0);
         const [isDragging, setIsDragging] = useState(false);
@@ -1930,7 +1934,9 @@
         const expMove = useMemo(() => expectedMoveRange(legs, stockPrice, simulatedDays, ivAdjustment), [legs, stockPrice, simulatedDays, ivAdjustment]);
 
         useEffect(() => { setSimulatedDays(d => Math.min(d, maxExpiry)); }, [maxExpiry]);
-        const legValues = showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : [];
+        const stockDelta = useMemo(() => getStrategyGreeks(legs, stockPrice).delta, [legs, stockPrice]);
+        const plotData = useMemo(() => (showStock ? withStockLine(data, stockPrice, stockDelta) : data), [showStock, data, stockPrice, stockDelta]);
+        const legValues = [...(showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : []), ...(showStock ? plotData.map(d => d.stockPL) : [])];
         const minPL = Math.min(0,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
         const maxPL = Math.max(1,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
         const yTicks = niceTicks(minPL, maxPL);
@@ -1998,6 +2004,7 @@
                     {CHART_ZOOMS.map(([k, label]) => <button key={label} type="button" aria-pressed={zoom === k} onClick={() => setZoom(k)}
                       className={`tap-28 px-2 py-1 ${zoom === k ? 'bg-tasty-accent text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>{label}</button>)}
                   </div>
+                  <label className="text-xs text-slate-300 flex items-center gap-2 whitespace-nowrap" title="Plain shares with the same delta as the position today"><input type="checkbox" checked={showStock} onChange={e => setShowStock(e.target.checked)} />Stock, same delta</label>
                   <label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs} onChange={e=>setShowLegs(e.target.checked)}/>Per-leg curves</label>
                   <div className="hidden md:flex text-[10px] text-gray-500 items-center gap-2">
                     <Move size={12} /><span>↔ Time, ↕ Vol</span>
@@ -2059,7 +2066,7 @@
                 </div>
               )}
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 400 }}>
-                <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                <ComposedChart data={plotData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#293955" />
                   <Area type="linear" dataKey="profitFill" baseValue={0} fill="#14b8a6" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   <Area type="linear" dataKey="lossFill" baseValue={0} fill="#f43f5e" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
@@ -2078,6 +2085,7 @@
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
                   <Line type="monotone" dataKey="currentPL" name="Theoretical" stroke="#ffc107" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
+                  {showStock && <Line type="linear" dataKey="stockPL" name={`Stock, same delta (${stockDelta.toFixed(1)} sh)`} stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="8 3 2 3" dot={false} isAnimationActive={false} />}
                 </ComposedChart>
               </ResponsiveContainer>
             </div>

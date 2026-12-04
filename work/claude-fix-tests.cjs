@@ -552,7 +552,7 @@ test('AR12 payoff header wraps as a row instead of squeezing the title and toggl
   assert(html.includes('<label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs}'));});
 
 test('AR15 payoff lines are not animated, so they never lag behind the unanimated P/L fills',()=>{
-  const chart=slice('                <ComposedChart data={data}','                </ComposedChart>');
+  const chart=slice('                <ComposedChart data={plotData}','                </ComposedChart>');
   const series=chart.match(/<(Line|Area) [^\n]*\/>/g)||[];assert(series.length>=4,'series found');
   for(const s of series)assert(/isAnimationActive=\{false\}/.test(s),'animated series: '+s.slice(0,80));});
 
@@ -945,6 +945,12 @@ test('AR61 reorder legs: swap with neighbour, ends are no-ops, input untouched',
   assert.equal(ctx.ml(legs,0,-1),legs,'top cannot move up');assert.equal(ctx.ml(legs,2,1),legs,'bottom cannot move down');assert.equal(ctx.ml(legs,5,1),legs);
   assert.deepEqual(legs,['a','b','c']);
   assert(html.includes('onClick={() => setLegs(moveLeg(legs, legIndex, -1))}'));assert(html.includes('aria-label={`Move leg ${legIndex + 1} down`}'));});
+
+test('AR62 stock with the same delta: straight line through spot, slope = position delta',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR62: the stock position','      // AR50: chart zoom presets.')+';globalThis.ws=withStockLine;',ctx);
+  const pts=[{price:90,currentPL:1},{price:100,currentPL:2},{price:110,currentPL:3}];
+  const out=ctx.ws(pts,100,-3.07);assert.deepEqual(out.map(p=>p.stockPL),[30.7,0,-30.7]);assert.equal(out[1].currentPL,2,'other keys kept');assert(!('stockPL' in pts[0]),'input untouched');
+  assert(html.includes('<ComposedChart data={plotData}'));assert(html.includes("{showStock && <Line type=\"linear\" dataKey=\"stockPL\""));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
