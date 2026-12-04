@@ -1020,6 +1020,11 @@ test('AR71 template descriptions: every template except Custom has one short lin
   assert.equal(Object.keys(ctx.ti).length,Object.values(T).length-1,'no stale entries');
   assert(html.includes('data-testid="template-info"'));});
 
+test('AR72 legs toolbar is compact on phones; full names kept as accessible labels',()=>{
+  const bar=slice('<div id="legs-section"','<StrategyBuilder');
+  assert(bar.includes('text-sm sm:text-base'));assert(bar.includes('aria-label="Undo leg edit"'));assert(bar.includes('Undo<span className="hidden sm:inline"> leg edit</span>'));
+  assert(bar.includes('aria-label="Copy share link"'));assert(bar.includes('<span className="sm:hidden">Share link</span>'));assert(bar.includes('aria-label="Import strategy JSON"'),'file input keeps its label');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
