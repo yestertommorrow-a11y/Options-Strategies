@@ -834,6 +834,8 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR80 Saved strategies: modeled P/L now at the current spot for the ticker on screen (legs
         aged to today as a load would, saved IVs and model). Verified: +$0.36 at $450 matches
         the Scenario Lab "now" cell; -$239.15 after setting spot to $470.
+   AR81 Payoff chart: "$ P/L" / "% of risk" toggle; the y-axis and tooltip show P/L as a percent
+        of the modeled max loss (disabled when the loss is unlimited).
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
