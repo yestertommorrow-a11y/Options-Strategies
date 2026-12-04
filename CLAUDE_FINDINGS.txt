@@ -783,6 +783,13 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         used once. Verified with a synthetic beforeinstallprompt event.
    AR48 "Copy summary": plain-text legs, max profit/loss, breakevens, Greeks, source and a
         not-advice line (dialog fallback when the clipboard is blocked).
+   AR49 Scenario Lab move ranges ±5% / ±20% (default, unchanged grid) / ±40%; the CSV export
+        follows the grid on screen.
+   AR50 Payoff chart zoom presets: Auto (AR11 strategy-sized range) / ±10% / ±25% / ±50% of spot.
+   AR51 Saved strategies: thesis note (control characters folded, 280 characters max), kept
+        through localStorage and JSON import, never written into share links.
+   AR52 Whole position: "Risk budget $" sizes every leg (same ratio) to the largest whole size
+        whose modeled max loss fits; refuses unlimited-loss positions and fractional quantities.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT

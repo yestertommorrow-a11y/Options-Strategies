@@ -24,8 +24,9 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
   copy a plain-text summary, or save the payoff chart as a PNG (share sheet on phones).
 - Expected-move band (±1σ to first expiry), a what-if calculator with presets, a time-decay
   chart with the 50%-profit day, Greeks by leg, breakeven distance from spot, an A-vs-B overlay
-  chart, max return on risk, and whole-position tools (size ×2 / ½, shift all strikes, roll
-  expiries ±7 days). Saved strategies can be compared against the builder.
+  chart (zoom presets), max return on risk, and whole-position tools (size ×2 / ½, size to a
+  risk budget, shift all strikes, roll expiries ±7 days). Saved strategies carry an optional
+  thesis note and can be compared against the builder. The scenario grid has ±5/20/40% ranges.
 - Phones: a bottom dock with max profit / loss and jumps to Legs / Chart / Scenarios,
   collapsible info panels, compact one-line legs, swipe the chart sideways to move time,
   recent-ticker chips. Laptops: Print / PDF report. Laptops: keyboard shortcuts (`/`, `L`, `C`, `S`, `?`, Ctrl+Z).
