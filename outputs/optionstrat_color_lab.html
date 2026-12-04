@@ -816,6 +816,15 @@
       };
       const safeStamp = (v) => parseExchangeTimestamp(v);
       // Shows the viewer's local time with its zone name, e.g. "Nov 21, 2026, 5:15:00 AM GMT+8".
+      // AR79: how old the quote is, for the header ("4 min old"); stale after 20 minutes. Null when
+      // there is no usable timestamp. A timestamp slightly in the future (clock skew) reads "just now".
+      const quoteAge = (stamp, now = Date.now()) => {
+        const t = parseExchangeTimestamp(stamp);
+        if (t == null || !Number.isFinite(now)) return null;
+        const mins = Math.max(0, Math.floor((now - t) / 60000));
+        const text = mins < 1 ? 'just now' : mins < 60 ? `${mins} min old` : mins < 48 * 60 ? `${Math.floor(mins / 60)} h old` : `${Math.floor(mins / 1440)} days old`;
+        return { text, stale: mins >= 20, mins };
+      };
       const formatStamp = (v) => {
         const t = parseExchangeTimestamp(v);
         return t == null ? null : new Date(t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric',
@@ -2904,6 +2913,8 @@
         const [compareSnapshot,setCompareSnapshot]=useState(null);
         const [panelsOpen] = useState(startPanelsOpen);
         const [recentTickers, setRecentTickers] = useState([]);
+        const [clock, setClock] = useState(() => Date.now());
+        useEffect(() => { const t = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(t); }, []);
         useEffect(() => {
           let restore = null;
           const before = () => { restore = openDetailsForPrint(document); };
@@ -3300,7 +3311,8 @@
         }, []);
 
         // AR38: market is replaced only by a successful live load, together with the symbol it belongs to.
-        useEffect(() => { if (market) setRecentTickers(r => pushRecent(r, symbol)); }, [market]); // eslint-disable-line react-hooks/exhaustive-deps
+        useEffect(() => { if (market) setRecentTickers(r => pushRecent(r, symbol)); }, [market]);
+        const age = market ? quoteAge(market.quoteTimestamp, clock) : null; // eslint-disable-line react-hooks/exhaustive-deps
         // --- STEP 4, 6, 3 — Governed fetch flow ---
         const handleFetchData = async () => {
           if (!externalCallsEnabled) {
@@ -3485,6 +3497,7 @@
                     <span className="md:hidden text-xs font-mono text-gray-400" aria-label="Current underlying price">
                       {symbol} <span className="text-tasty-accent font-bold">{formatCurrency(currentPrice)}</span>
                       {marketError ? <span className="text-red-400"> · data error</span> : null}
+                      {!marketError && age && <span data-testid="quote-age" className={age.stale ? 'text-amber-300' : 'text-gray-500'}> · {age.text}</span>}
                     </span>
                   </div>
                 </div>
@@ -3533,7 +3546,7 @@
                   </button>
                   <div className="hidden md:flex flex-col text-xs text-right">
                     <span className="text-gray-400">{market && market.name ? `${symbol} · ${market.name}` : 'Price'}</span>
-                    <span className="font-mono text-tasty-accent text-lg">{formatCurrency(currentPrice)}</span>
+                    <span className="font-mono text-tasty-accent text-lg">{formatCurrency(currentPrice)}{!marketError && age && <span className={`ml-1 text-[10px] ${age.stale ? 'text-amber-300' : 'text-gray-500'}`} title="Age of the underlying quote">{age.text}</span>}</span>
                     <span className="text-[10px] text-gray-500 font-mono">
                       {marketError
                         ? <span className="text-red-400">data error</span>

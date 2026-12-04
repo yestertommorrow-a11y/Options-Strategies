@@ -1070,6 +1070,14 @@ test('AR78 chart Reset view: one button or the 0 key restores today, IV unchange
   assert(html.includes("const resetView = () => { setSimulatedDays(0); setIvAdjustment(0); setZoom('auto'); setShowStock(false); setShowLegs(false); };"));
   assert(html.includes('onClick={resetView} disabled={simulatedDays === 0 && ivAdjustment === 0'));});
 
+test('AR79 quote age: minutes, hours, days; stale after 20 min; null without a timestamp',()=>{
+  const ctx=featureCtx();if(vm.runInContext('typeof quoteAge',ctx)!=='function')vm.runInContext(slice('      // AR79: how old the quote is','      const formatStamp'),ctx);
+  const qa=vm.runInContext('quoteAge',ctx),now=Date.UTC(2026,11,4,15,0,0),ago=m=>now-m*60000;
+  assert.equal(qa(ago(0.5),now).text,'just now');assert.equal(qa(ago(4),now).text,'4 min old');assert.equal(qa(ago(4),now).stale,false);
+  assert.equal(qa(ago(20),now).stale,true);assert.equal(qa(ago(125),now).text,'2 h old');assert.equal(qa(ago(3*1440+5),now).text,'3 days old');
+  assert.equal(qa(now+60000,now).text,'just now','clock skew');assert.equal(qa(null,now),null);
+  assert(html.includes('data-testid="quote-age"'));assert(html.includes('setInterval(() => setClock(Date.now()), 30000)'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
