@@ -687,6 +687,17 @@ test('AR32 chart PNG export: wrapped SVG has background, escaped caption and off
   assert.equal((out.match(/<svg/g)||[]).length,2);assert(out.endsWith('</svg></svg>'));
   assert(html.includes('aria-label="Save chart as PNG"'));assert(html.includes("matchMedia('(pointer: coarse)')"),'share sheet only on touch devices');});
 
+test('AR33 keyboard shortcuts: / ? L C S map to actions; ignored while typing, in dialogs or with modifiers',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.sc={SHORTCUTS,shortcutFor};',ctx);const f=ctx.sc.shortcutFor;
+  const body={closest:()=>null},field={closest:sel=>sel.includes('input')?{}:null};
+  const ev=(key,o={})=>JSON.parse(JSON.stringify(f({key,target:body,...o})));
+  assert.deepEqual(ev('/'),{type:'focus',target:'ticker'});assert.deepEqual(ev('?',{shiftKey:true}),{type:'help'});
+  assert.deepEqual(ev('c'),{type:'jump',target:'chart-section'});assert.deepEqual(ev('L'),{type:'jump',target:'legs-section'});assert.deepEqual(ev('s'),{type:'jump',target:'scenario-section'});
+  assert.equal(f({key:'c',target:field}),null,'typing a c into a field');assert.equal(f({key:'s',ctrlKey:true,target:body}),null,'Ctrl+S left to the browser');
+  assert.equal(f({key:'S',shiftKey:true,target:body}),null);assert.equal(f({key:'x',target:body}),null);
+  for(const [,id] of [[0,'legs-section'],[0,'chart-section'],[0,'scenario-section']])assert(html.includes(`id="${id}"`),id);
+  assert.equal(ctx.sc.SHORTCUTS.length,6);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

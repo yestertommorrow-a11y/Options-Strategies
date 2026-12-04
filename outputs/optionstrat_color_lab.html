@@ -2359,6 +2359,17 @@
         profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
         loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
       });
+      // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
+      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit']];
+      const shortcutFor = e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return null;
+        if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;
+        const k = String(e.key);
+        if (k === '/') return { type: 'focus', target: 'ticker' };
+        if (k === '?') return { type: 'help' };
+        const jump = { l: 'legs-section', c: 'chart-section', s: 'scenario-section' }[k.toLowerCase()];
+        return jump && !e.shiftKey ? { type: 'jump', target: jump } : null;
+      };
       const MobileDock = ({ legs }) => {
         const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
         const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2401,6 +2412,17 @@
         const replaceLegs=value=>{setHistory([]);commitLegs(value);};
         const undo=()=>{if(history.length){commitLegs(history[history.length-1]);setHistory(history.slice(0,-1));setStrategyType(StrategyTemplate.Custom);}};
         const [compareSnapshot,setCompareSnapshot]=useState(null);
+        // AR33: keyboard shortcuts (see SHORTCUTS).
+        useEffect(()=>{
+          const onKey=e=>{
+            const a=shortcutFor(e);if(!a)return;
+            e.preventDefault();
+            if(a.type==='focus')document.querySelector('[aria-label="Ticker to fetch"]')?.focus();
+            else if(a.type==='jump')document.getElementById(a.target)?.scrollIntoView({behavior:'smooth',block:'start'});
+            else setDialog({title:'Keyboard shortcuts',message:SHORTCUTS.map(([k,d])=>`${k}  —  ${d}`).join('\n'),confirmLabel:'OK',infoOnly:true,onOk:()=>{}});
+          };
+          window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
+        },[]);
         // AR21: Ctrl+Z / Cmd+Z undoes a leg edit, except inside fields and dialogs, where the
         // browser's own text undo applies.
         const undoRef=useRef(undo);undoRef.current=undo;
