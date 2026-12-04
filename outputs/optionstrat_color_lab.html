@@ -2496,7 +2496,16 @@
         symbol: saved.symbol, spot: saved.underlyingPrice, name: saved.name,
         legs: JSON.parse(JSON.stringify(ageSavedLegs(saved.legs, saved.timestamp, now).legs)),
       });
+      // AR53: filter saved strategies by words in the name, symbol or note (every word must match,
+      // case-insensitive); an empty query keeps all.
+      const filterSaved = (list, query) => {
+        const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+        if (!words.length) return list;
+        return list.filter(s => { const hay = `${s.name} ${s.symbol} ${s.note || ''}`.toLowerCase(); return words.every(w => hay.includes(w)); });
+      };
       const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote }) => {
+        const [query, setQuery] = useState('');
+        const shown = filterSaved(strategies, query);
         const exportToJSON = (strategy) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
@@ -2525,8 +2534,14 @@
                 <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1">
                   <Bookmark size={14} className="text-yellow-500" /> Saved {persist ? '(persisted)' : '(session only)'}
                 </h3>
+                {strategies.length > 2 && <div className="flex items-center gap-2 px-1">
+                  <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
+                    className="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded px-2.5 py-2 text-sm text-white" />
+                  <span data-testid="saved-count" className="text-[11px] text-gray-400 whitespace-nowrap">{shown.length} of {strategies.length}</span>
+                </div>}
+                {!shown.length && <p className="text-xs text-gray-400 px-1">No saved strategy matches “{query}”.</p>}
                 <div className="grid grid-cols-1 gap-3">
-                  {strategies.map((strategy) => (
+                  {shown.map((strategy) => (
                     <div key={strategy.id} className="bg-tasty-panel p-4 rounded-lg border border-gray-700 hover:border-gray-500 transition-all group">
                       <div className="flex justify-between items-start mb-2">
                         <div>

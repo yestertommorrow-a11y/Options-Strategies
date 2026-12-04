@@ -861,6 +861,14 @@ test('AR52 size to risk budget: keeps the leg ratio, largest whole size within b
   const lumpy=l=>({maxLoss:-(l[0].contracts*100+(l[0].contracts>2?500:0))});assert.equal(ctx.sz([{contracts:1}],700,lumpy).units,2);
   assert(html.includes('aria-label="Risk budget in dollars"'));});
 
+test('AR53 saved strategy filter: every word must match name, symbol or note; empty keeps all',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR53: filter saved strategies','      const SavedStrategies')+';globalThis.fs=filterSaved;',ctx);
+  const list=[{name:'Iron Condor on SPY',symbol:'SPY',note:'Range-bound into CPI'},{name:'Bull Call Spread',symbol:'QQQ'},{name:'Iron Condor on QQQ',symbol:'QQQ',note:'earnings'}];
+  assert.equal(ctx.fs(list,'').length,3);assert.equal(ctx.fs(list,'   ').length,3);
+  assert.deepEqual(ctx.fs(list,'condor qqq').map(s=>s.name),['Iron Condor on QQQ']);assert.equal(ctx.fs(list,'cpi').length,1);
+  assert.equal(ctx.fs(list,'QQQ').length,2);assert.equal(ctx.fs(list,'tesla').length,0);
+  assert(html.includes('aria-label="Filter saved strategies"'));assert(html.includes('{shown.map((strategy) => ('));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
