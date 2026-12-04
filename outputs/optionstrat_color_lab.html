@@ -68,7 +68,8 @@
       input[type=number] { font-variant-numeric: tabular-nums; }
       .bg-tasty-panel { background: linear-gradient(145deg,#252c35,#20252c); }
       .bg-tasty-dark { background-color: #171d25; }
-      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+      /* AR63: reduced motion also turns off smooth scrolling (JS scrolls read the same setting). */
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
       body { background: #080e20; }
       .bg-black { background-color: #080e20; }
       header { background: linear-gradient(110deg,#111d39,#172044,#102e37) !important; }
@@ -2730,7 +2731,7 @@
       const pricingGist = m => `${(m.rate * 100).toFixed(2).replace(/\.?0+$/, '')}% rate · ${(m.dividend * 100).toFixed(2).replace(/\.?0+$/, '')}% yield · ${formatCurrency(m.commission)}/contract · ${formatCurrency(m.slippage)} slippage`;
       const MobileDock = ({ legs }) => {
         const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
-        const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const go = id => document.getElementById(id)?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' });
         return (
           <nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-tasty-panel/95 backdrop-blur border-t border-gray-700 px-3 pt-2 flex items-center gap-2 text-xs" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
             <div className="flex-1 min-w-0 font-mono leading-tight">
@@ -2799,7 +2800,7 @@
             const a=shortcutFor(e);if(!a)return;
             e.preventDefault();
             if(a.type==='focus')document.querySelector('[aria-label="Ticker to fetch"]')?.focus();
-            else if(a.type==='jump')document.getElementById(a.target)?.scrollIntoView({behavior:'smooth',block:'start'});
+            else if(a.type==='jump')document.getElementById(a.target)?.scrollIntoView({behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'),block:'start'});
             else setDialog({title:'Keyboard shortcuts',message:SHORTCUTS.map(([k,d])=>`${k}  —  ${d}`).join('\n'),confirmLabel:'OK',infoOnly:true,onOk:()=>{}});
           };
           window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
@@ -3292,7 +3293,7 @@
           setLoadNotice(describeAging(aging, saved.timestamp));
           replaceLegs(aging.legs);setUnderlyingSource('Saved / imported underlying');
           setStrategyType(StrategyTemplate.Custom);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth') });
         };
 
         const deleteSavedStrategy = (id) => {
@@ -3476,7 +3477,7 @@
                   </div>
                 )}
                 <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy}
-                  onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved)); document.getElementById('compare-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+                  onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved)); document.getElementById('compare-section')?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' }); }}
                   onDelete={deleteSavedStrategy} persist={persistStrategies}
                   onNote={saved => setDialog({ title: 'Thesis note', message: `Why this trade, exit plan, what would change your mind (${saved.name}). Up to 280 characters; leave empty to remove.`, input: true, initial: saved.note || '', confirmLabel: 'Save note',
                     validate: v => (v.length > 280 ? `Keep it to 280 characters (now ${v.length}).` : null),

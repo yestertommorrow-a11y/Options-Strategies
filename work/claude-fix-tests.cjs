@@ -952,6 +952,13 @@ test('AR62 stock with the same delta: straight line through spot, slope = positi
   const out=ctx.ws(pts,100,-3.07);assert.deepEqual(out.map(p=>p.stockPL),[30.7,0,-30.7]);assert.equal(out[1].currentPL,2,'other keys kept');assert(!('stockPL' in pts[0]),'input untouched');
   assert(html.includes('<ComposedChart data={plotData}'));assert(html.includes("{showStock && <Line type=\"linear\" dataKey=\"stockPL\""));});
 
+test('AR63 reduced motion: every scripted scroll reads prefers-reduced-motion; CSS turns smooth scroll off',()=>{
+  const E="(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth')";
+  assert(!/behavior: ?'smooth'/.test(html),'no unconditional smooth scroll');assert.equal(html.split('behavior: '+E).length-1,4);
+  const run=mm=>vm.runInContext(E,vm.createContext(mm?{matchMedia:q=>({matches:mm(q)})}:{}));
+  assert.equal(run(q=>q.includes('reduce')),'auto');assert.equal(run(()=>false),'smooth');assert.equal(run(null),'smooth');
+  assert(html.includes('scroll-behavior: auto !important;'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
