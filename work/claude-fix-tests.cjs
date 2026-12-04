@@ -631,6 +631,17 @@ test('AR27 mobile dock: max profit / loss and jumps to every section it names, h
   assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} />'));
   assert(html.includes('min-h-screen pb-20 lg:pb-0'),'content is not hidden behind the dock');});
 
+test('AR28 what-if: P/L at a target price/day/IV, per-leg split, return on max risk',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR28: P/L at one target','      const ScenarioLab')+';globalThis.wi={whatIf,legLabel};',ctx);
+  const legs=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:1},{type:'Call',action:'Sell',strike:110,expiry:30,iv:20,price:1,contracts:1}];
+  const r=ctx.wi.whatIf(legs,120,30);assert(Math.abs(r.pl-800)<1e-6,'debit spread max gain '+r.pl);assert(Math.abs(r.perLeg[0]-1700)<1e-6&&Math.abs(r.perLeg[1]+900)<1e-6);
+  assert(Math.abs(r.returnOnRisk-4)<1e-6,'800 on 200 risk '+r.returnOnRisk);assert.equal(r.pastExpiry,false);assert.equal(ctx.wi.whatIf(legs,120,31).pastExpiry,true);
+  const early=ctx.wi.whatIf(legs,105,10,5),later=ctx.wi.whatIf(legs,105,10,0);assert(early.pl!==later.pl,'IV shift changes P/L before expiry');
+  assert.equal(ctx.wi.whatIf(legs,0,5),null);assert.equal(ctx.wi.whatIf(legs,100,-1),null);assert.equal(ctx.wi.whatIf([],100,0),null);assert.equal(ctx.wi.whatIf(legs,100,NaN),null);
+  assert.equal(ctx.wi.whatIf([{...legs[1]}],100,0).returnOnRisk,null,'naked short call: unlimited loss, no ratio');
+  assert.equal(ctx.wi.legLabel(legs[0]),'Buy 1 Call 100 · 30d');
+  assert(html.includes('{legs.length > 0 && <WhatIfPanel legs={legs} stockPrice={stockPrice} />}'));assert(html.includes('aria-label="What-if days from now" inputMode="numeric"'),'mobile numeric keypad');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

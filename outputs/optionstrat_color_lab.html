@@ -1623,6 +1623,19 @@
         return points.map(row=>({...row,profitFill:Math.max(0,row.expiryPL),lossFill:Math.min(0,row.expiryPL),
           ...Object.fromEntries(legs.map((leg,i)=>[`leg${i}`,calculateLegProfit(leg,row.price,days,ivShift)]))}));
       };
+      // AR28: P/L at one target price, day and IV shift, each leg's part of it, and the return on the
+      // strategy's maximum loss (null when the loss is unlimited or there is no risk).
+      const whatIf = (legs, price, days, ivShift = 0) => {
+        if (!legs.length || !(price > 0) || !(days >= 0) || !Number.isFinite(ivShift)) return null;
+        const perLeg = legs.map(l => calculateLegProfit(l, price, days, ivShift));
+        const pl = perLeg.reduce((a, b) => a + b, 0);
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        const horizon = options.length ? Math.min(...options.map(l => l.expiry)) : Infinity;
+        const { maxLoss } = calculateStrategyMetrics(legs);
+        const risk = typeof maxLoss === 'number' && maxLoss < -0.005 ? -maxLoss : null;
+        return { pl, perLeg, returnOnRisk: risk ? pl / risk : null, pastExpiry: days > horizon };
+      };
+      const legLabel = l => `${l.action} ${l.contracts} ${l.type}${l.type !== OptionType.Stock ? ` ${l.strike} · ${l.expiry}d` : ''}`;
       const ScenarioLab = ({legs, stockPrice, meta = {}}) => {
         const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice), [legs, stockPrice]);
         const cost = legs.reduce((sum,l) => sum+l.price*l.contracts*100*(l.action===ActionType.Buy?1:-1),0);
@@ -1645,7 +1658,30 @@
           <p className="text-xs text-gray-400 leading-relaxed">Modeled P/L in USD • unchanged IV • uses the shared pricing and round-trip cost assumptions below. Later-expiring options retain modeled time value. Stock quantities use 100-share lots.</p>
           {!legs.length ? <p className="py-6 text-gray-400">Add a leg to explore scenarios.</p> : <div className="lab-grid" tabIndex={0} role="region" aria-label="Scrollable scenario table"><table><caption className="text-left text-xs text-gray-400 pb-2">Price × time • teal + profit / rose − loss • stronger color means larger magnitude</caption><thead><tr><th scope="col">Spot move</th><th scope="col">Price</th>{matrix.days.map(d=><th scope="col" key={d}>T+{d} days</th>)}</tr></thead>
           <tbody>{matrix.rows.map(r=><tr key={r.move}><th scope="row">{r.move>0?'+':''}{(r.move*100).toFixed(0)}%</th><td style={{background:'#0c172a',color:'#bfdbfe'}}>{formatCurrency(r.spot)}</td>{r.values.map((v,i)=><td key={i} style={{background:Math.abs(v)<.005?'#1e293b':`rgba(${v>=0?'20,184,166':'244,63,94'},${.12+.42*Math.abs(v)/intensity})`,color:v>=0?'#baf9e8':'#ffd4dd'}}>{signedCurrency(v)}</td>)}</tr>)}</tbody></table></div>}
+          {legs.length > 0 && <WhatIfPanel legs={legs} stockPrice={stockPrice} />}
         </section>;
+      };
+
+      const WhatIfPanel = ({ legs, stockPrice }) => {
+        const [price, setPrice] = useState(null), [days, setDays] = useState(0), [ivs, setIvs] = useState(0);
+        const target = price ?? stockPrice;
+        const r = whatIf(legs, target, days, ivs);
+        const field = 'block w-full mt-1 p-2 rounded bg-gray-900 border border-gray-600 font-mono';
+        const num = (set, ok) => raw => { const v = Number(raw); if (!ok(v)) return false; set(v); };
+        return <div className="mt-4 rounded-lg border border-gray-700 p-3" aria-label="What-if calculator" role="group">
+          <p className="lab-kicker">What if</p>
+          <div className="grid grid-cols-3 gap-2 mt-2 text-xs text-gray-300">
+            <label>Price<NumberField aria-label="What-if price" invalidHint="Enter a price above 0" value={Number(target.toFixed(2))} onCommit={num(setPrice, v => v > 0 && v < 1e6)} className={field} /></label>
+            <label>Days from now<NumberField aria-label="What-if days from now" inputMode="numeric" invalidHint="Enter whole days, 0 to 3650" value={days} onCommit={num(setDays, v => Number.isInteger(v) && v >= 0 && v <= 3650)} className={field} /></label>
+            <label>IV change (pts)<NumberField aria-label="What-if IV change in points" invalidHint="Enter -100 to 300" value={ivs} onCommit={num(setIvs, v => v >= -100 && v <= 300)} className={field} /></label>
+          </div>
+          {!r ? null : <div className="mt-3" aria-live="polite">
+            <p className="text-sm"><span className="text-gray-400">Modeled P/L </span><strong style={{color: r.pl >= 0 ? '#5eead4' : '#fda4af'}}>{signedCurrency(r.pl)}</strong>
+              {r.returnOnRisk !== null && <span className="text-gray-400"> · {(r.returnOnRisk * 100).toFixed(1)}% of max risk</span>}</p>
+            {r.pastExpiry && <p className="text-xs text-amber-300 mt-1">Past the first expiry: expired legs are valued at intrinsic value.</p>}
+            <ul className="mt-2 space-y-0.5 text-xs font-mono">{legs.map((l, i) => <li key={l.id ?? i} className="flex justify-between gap-2"><span className="text-gray-400 truncate">{legLabel(l)}</span><span>{signedCurrency(r.perLeg[i])}</span></li>)}</ul>
+          </div>}
+        </div>;
       };
 
       const ChartViz = ({ legs, stockPrice }) => {
