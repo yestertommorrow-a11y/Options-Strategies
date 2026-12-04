@@ -1031,6 +1031,10 @@ test('AR73 whole-position tools fold on phones; the early assignment watch stays
   const close=blk.indexOf('</details>'),watch=blk.indexOf('aria-label="Early assignment watch"');assert(close>0&&watch>close,'assignment watch outside the fold');
   assert(blk.indexOf('aria-label="Risk budget in dollars"')<close,'tools inside the fold');});
 
+test('AR74 Greeks by leg: leg names stay in view when the table scrolls sideways',()=>{
+  const tbl=slice('<table className="w-full font-mono" aria-label="Greeks by leg">','</table>');
+  assert.equal(tbl.split('sticky left-0 z-10 bg-tasty-panel').length-1,3,'header, rows and total');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

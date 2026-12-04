@@ -2232,9 +2232,9 @@
           {legs.length > 1 && <details className="bg-tasty-panel rounded-lg border border-gray-700 p-3 text-xs">
             <summary className="cursor-pointer text-gray-300 font-semibold">Greeks by leg</summary>
             <div className="overflow-x-auto mt-2"><table className="w-full font-mono" aria-label="Greeks by leg">
-              <thead><tr className="text-gray-400 text-left"><th scope="col" className="py-1 pr-2 font-normal">Leg</th>{cols.map(k => <th key={k} scope="col" className="py-1 px-2 text-right font-normal capitalize">{k}</th>)}</tr></thead>
-              <tbody>{legs.map((l, i) => <tr key={l.id ?? i} className="border-t border-gray-800"><th scope="row" className="py-1 pr-2 text-left font-normal text-gray-300 whitespace-nowrap">{legLabel(l)}</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right">{fmt(perLeg[i][k])}</td>)}</tr>)}</tbody>
-              <tfoot><tr className="border-t border-gray-600 text-white"><th scope="row" className="py-1 pr-2 text-left">Total</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right font-bold">{fmt(greeks[k])}</td>)}</tr></tfoot>
+              <thead><tr className="text-gray-400 text-left"><th scope="col" className="py-1 pr-2 font-normal sticky left-0 z-10 bg-tasty-panel">Leg</th>{cols.map(k => <th key={k} scope="col" className="py-1 px-2 text-right font-normal capitalize">{k}</th>)}</tr></thead>
+              <tbody>{legs.map((l, i) => <tr key={l.id ?? i} className="border-t border-gray-800"><th scope="row" className="py-1 pr-2 text-left font-normal text-gray-300 whitespace-nowrap sticky left-0 z-10 bg-tasty-panel">{legLabel(l)}</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right">{fmt(perLeg[i][k])}</td>)}</tr>)}</tbody>
+              <tfoot><tr className="border-t border-gray-600 text-white"><th scope="row" className="py-1 pr-2 text-left sticky left-0 z-10 bg-tasty-panel">Total</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right font-bold">{fmt(greeks[k])}</td>)}</tr></tfoot>
             </table></div>
           </details>}
           </div>
