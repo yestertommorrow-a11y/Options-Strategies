@@ -938,6 +938,14 @@ test('AR60 weekend expiry: Saturday steps back 1 day and Sunday 2 to the Friday 
   const sat=ctx.ed({type:'Put',expiry:8},now,o);assert.equal(sat.text,'Sat, Dec 12, 2026');assert.equal(ctx.ed({type:'Put',expiry:8-sat.back},now,o).text,'Fri, Dec 11, 2026');
   assert(html.includes("updateLeg(leg.id, 'expiry', String(leg.expiry - e.back))"));assert(html.includes('leg.expiry - e.back >= 1'),'never below 1 day');assert(html.includes("if (field === 'expiry' && ul.expiryAt != null) ul.expiryAt = null;"));});
 
+test('AR61 reorder legs: swap with neighbour, ends are no-ops, input untouched',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR61: move one leg','      // AR59: the calendar date behind')+';globalThis.ml=moveLeg;',ctx);
+  const legs=['a','b','c'];
+  assert.deepEqual([...ctx.ml(legs,0,1)],['b','a','c']);assert.deepEqual([...ctx.ml(legs,2,-1)],['a','c','b']);
+  assert.equal(ctx.ml(legs,0,-1),legs,'top cannot move up');assert.equal(ctx.ml(legs,2,1),legs,'bottom cannot move down');assert.equal(ctx.ml(legs,5,1),legs);
+  assert.deepEqual(legs,['a','b','c']);
+  assert(html.includes('onClick={() => setLegs(moveLeg(legs, legIndex, -1))}'));assert(html.includes('aria-label={`Move leg ${legIndex + 1} down`}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

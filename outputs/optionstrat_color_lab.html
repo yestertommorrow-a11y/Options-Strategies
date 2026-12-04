@@ -2266,6 +2266,12 @@
         return { ...l, expiry, expiryAt: l.expiryAt != null ? l.expiryAt + days * 86400000 : l.expiryAt, premiumSource: 'Theoretical model', quoteTimestamp: null,
           price: parseFloat(calculateOptionPrice(spot, l.strike, expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
       });
+      // AR61: move one leg up or down the list (an undoable edit); out-of-range moves return the same list.
+      const moveLeg = (legs, index, dir) => {
+        const j = index + dir;
+        if (index < 0 || index >= legs.length || j < 0 || j >= legs.length) return legs;
+        const next = legs.slice(); [next[index], next[j]] = [next[j], next[index]]; return next;
+      };
       // AR59: the calendar date behind a leg's DTE (its recorded expiry date, else today + DTE), with a
       // weekend flag because listed options expire on trading days.
       const expiryDateLabel = (leg, now = Date.now(), { locale, timeZone } = {}) => {
@@ -2401,7 +2407,7 @@
                 );
                 return (
                   <div key={leg.id} className="leg-row bg-tasty-dark p-3 rounded border border-gray-800 hover:border-gray-600 transition-colors">
-                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button>{compact && <button type="button" onClick={() => setEditing(null)} className="tap-28 px-2 -my-1 rounded text-gray-200 bg-gray-800 hover:bg-gray-700">Done</button>}</div>
+                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button>{legs.length > 1 && <span className="flex gap-1"><button type="button" aria-label={`Move leg ${legIndex + 1} up`} title="Move up" disabled={legIndex === 0} onClick={() => setLegs(moveLeg(legs, legIndex, -1))} className="tap-28 px-2 -my-1 rounded text-gray-300 hover:bg-gray-800 disabled:opacity-30">↑</button><button type="button" aria-label={`Move leg ${legIndex + 1} down`} title="Move down" disabled={legIndex === legs.length - 1} onClick={() => setLegs(moveLeg(legs, legIndex, 1))} className="tap-28 px-2 -my-1 rounded text-gray-300 hover:bg-gray-800 disabled:opacity-30">↓</button></span>}{compact && <button type="button" onClick={() => setEditing(null)} className="tap-28 px-2 -my-1 rounded text-gray-200 bg-gray-800 hover:bg-gray-700">Done</button>}</div>
                     <label className="leg-field">
                       <span className="leg-label" title="Buy or sell">Action</span>
                       <select aria-label={`Leg ${legIndex + 1} action`} value={leg.action} onChange={(e) => updateLeg(leg.id, 'action', e.target.value)} className={`w-full bg-gray-900 border border-gray-700 rounded px-2 py-2 text-sm font-bold leg-input ${leg.action === ActionType.Buy ? 'text-tasty-accent' : 'text-tasty-danger'}`}>
