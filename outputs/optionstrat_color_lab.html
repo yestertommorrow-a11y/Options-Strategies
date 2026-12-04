@@ -2274,7 +2274,7 @@
         const d = new Date(at);
         const text = d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone });
         const dow = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(d);
-        return { text, weekend: dow === 'Sat' || dow === 'Sun' };
+        return { text, weekend: dow === 'Sat' || dow === 'Sun', back: dow === 'Sat' ? 1 : dow === 'Sun' ? 2 : 0 };
       };
       // AR43: compact legs (one line per leg; tap to edit one at a time). Starts on for small screens.
       const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
@@ -2304,6 +2304,7 @@
             const ul = { ...l, [field]: nv };
             if(field==='price') {ul.premiumSource='Manual';ul.quoteTimestamp=null;}
             else if(['type','strike','expiry','iv'].includes(field)) {ul.premiumSource='Theoretical model';ul.quoteTimestamp=null;}
+            if (field === 'expiry' && ul.expiryAt != null) ul.expiryAt = null; // AR60: a typed DTE replaces any recorded expiry date
             if (ul.type !== OptionType.Stock && ul.strike <= 0) ul.strike = Math.max(0.01, Math.round(stockPrice));
             // Stock -> option: restore a usable expiry and IV before pricing (F5).
             if (field === 'type' && ul.type !== OptionType.Stock && l.type === OptionType.Stock) {
@@ -2423,7 +2424,7 @@
                     <label className="leg-field">
                       <span className="leg-label" title="Days to expiry">DTE</span>
                       <NumberField aria-label={`Leg ${legIndex + 1} days to expiry`} value={leg.expiry} disabled={isStock} onCommit={(v) => updateLeg(leg.id, 'expiry', v)} className={field + off} />
-                      {(() => { const e = expiryDateLabel(leg); return e && <span data-testid="expiry-date" className={`text-[10px] mt-0.5 ${e.weekend ? 'text-amber-300' : 'text-gray-400'}`} title={e.weekend ? 'Falls on a weekend; listed options expire on trading days' : 'Expiry date'}>{e.text}{e.weekend ? ' · weekend' : ''}</span>; })()}
+                      {(() => { const e = expiryDateLabel(leg); return e && <span data-testid="expiry-date" className={`text-[10px] mt-0.5 ${e.weekend ? 'text-amber-300' : 'text-gray-400'}`} title={e.weekend ? 'Falls on a weekend; listed options expire on trading days' : 'Expiry date'}>{e.text}{e.weekend ? ' · weekend' : ''}{e.weekend && leg.expiry - e.back >= 1 && <button type="button" onClick={(ev) => { ev.preventDefault(); updateLeg(leg.id, 'expiry', String(leg.expiry - e.back)); }} className="tap-28 ml-1 px-1.5 rounded bg-amber-900/60 text-amber-100 hover:bg-amber-800" title="Move this leg's expiry to the Friday before (repriced like any DTE edit)">Use Fri</button>}</span>; })()}
                     </label>
                     <label className="leg-field">
                       <span className="leg-label" title="Strike price">Strike</span>
