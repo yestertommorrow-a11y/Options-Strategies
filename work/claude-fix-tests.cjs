@@ -823,6 +823,15 @@ test('AR48 copy summary: legs, figures, Greeks, source and a not-advice line as 
   assert.equal(lines[3],'Max profit $1,091.00 · Max loss Unlimited · Breakevens $691.01, $786.71');assert.equal(lines[4],'Delta -3.07 · Gamma -0.0062 · Theta 18.78/day · Vega -83.78/IV pt');
   assert(lines[5].includes('not investment advice'));assert(html.includes('>Copy summary</button>'));});
 
+test('AR49 scenario ranges: narrow / standard / wide grids; standard unchanged; CSV follows the shown grid',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR49: Scenario Lab move ranges','      const signedCurrency')+';globalThis.sr={SCENARIO_RANGES,buildScenarioMatrix};',ctx);
+  const legs=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:1}];
+  const def=ctx.sr.buildScenarioMatrix(legs,100),std=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.standard);
+  assert.deepEqual(def.rows.map(r=>r.move),[-.2,-.1,-.05,0,.05,.1,.2],'default grid unchanged');assert.deepEqual(JSON.parse(JSON.stringify(def)),JSON.parse(JSON.stringify(std)));
+  const w=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.wide);assert(Math.abs(w.rows[6].spot-140)<1e-9);const n=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.narrow);assert(Math.abs(n.rows[0].spot-95)<1e-9);
+  for(const k of ['narrow','standard','wide'])assert.equal(ctx.sr.SCENARIO_RANGES[k].length,7);
+  assert(html.includes('buildScenarioMatrix(legs, stockPrice, SCENARIO_RANGES[range])'));assert(html.includes('aria-label="Spot move range"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

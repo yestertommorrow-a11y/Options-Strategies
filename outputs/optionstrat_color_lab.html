@@ -1595,11 +1595,14 @@
           return row;
         });
       };
-      const buildScenarioMatrix = (legs, spot) => {
+      // AR49: Scenario Lab move ranges. Standard is the original grid; Narrow suits short-dated trades,
+      // Wide suits volatile underlyings.
+      const SCENARIO_RANGES = { narrow: [-.05,-.03,-.01,0,.01,.03,.05], standard: [-.2,-.1,-.05,0,.05,.1,.2], wide: [-.4,-.25,-.1,0,.1,.25,.4] };
+      const buildScenarioMatrix = (legs, spot, moves = SCENARIO_RANGES.standard) => {
         const options = legs.filter(l => l.type !== OptionType.Stock);
         const horizon = options.length ? Math.min(...options.map(l => l.expiry)) : 0;
         const days = [...new Set([0, Math.round(horizon/4), Math.round(horizon/2), horizon])];
-        return { horizon, days, rows: [-.2,-.1,-.05,0,.05,.1,.2].map(move => ({
+        return { horizon, days, rows: moves.map(move => ({
           move, spot:spot*(1+move), values:days.map(day => legs.reduce((sum,l) => sum+calculateLegProfit(l,spot*(1+move),day,0),0))
         })) };
       };
@@ -1731,7 +1734,8 @@
       };
       const legLabel = l => `${l.action} ${l.contracts} ${l.type}${l.type !== OptionType.Stock ? ` ${l.strike} · ${l.expiry}d` : ''}`;
       const ScenarioLab = ({legs, stockPrice, meta = {}}) => {
-        const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice), [legs, stockPrice]);
+        const [range, setRange] = useState('standard');
+        const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice, SCENARIO_RANGES[range]), [legs, stockPrice, range]);
         const cost = legs.reduce((sum,l) => sum+l.price*l.contracts*100*(l.action===ActionType.Buy?1:-1),0);
         const now = legs.reduce((sum,l) => sum+calculateLegProfit(l,stockPrice,0,0),0);
         const intensity = Math.max(1,...matrix.rows.flatMap(r=>r.values.map(Math.abs)));
@@ -1743,7 +1747,13 @@
         };
         return <section className="lab-panel" aria-label="Scenario analysis">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="lab-kicker">Explore the trade</p><h2 className="text-xl font-bold mt-1">Scenario Lab</h2></div>
-          <button disabled={!legs.length} onClick={exportCSV} className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm disabled:opacity-40">Export CSV</button></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Spot move range" className="flex rounded-lg border border-gray-600 overflow-hidden text-xs">
+              {[['narrow','±5%'],['standard','±20%'],['wide','±40%']].map(([k,label]) => <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}
+                className={`tap-28 px-2.5 py-1.5 ${range === k ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}>{label}</button>)}
+            </div>
+            <button disabled={!legs.length} onClick={exportCSV} className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm disabled:opacity-40">Export CSV</button>
+          </div></div>
           <div className="lab-summary">
             <div><small>Net entry {cost>=0?'debit':'credit'}</small><strong style={{color:'#c4b5fd'}}>{formatCurrency(Math.abs(cost))}</strong></div>
             <div><small>Modeled P/L now at spot</small><strong style={{color:now>=0?'#5eead4':'#fda4af'}}>{signedCurrency(now)}</strong></div>
