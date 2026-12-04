@@ -774,6 +774,11 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         content present.
    AR43 Compact legs: one line per leg (tap to edit one at a time, Done to collapse), default on
         small screens. A four-leg condor goes from 1322 px to 218 px tall at 375 px wide.
+   AR44 Whole-position tools: roll every option expiry -7d / +7d, repriced with the model;
+        absolute expiry dates move too; cannot roll below 1 day. Verified: 45d -> 52d, undo back.
+   AR45 Summary: max return on risk (e.g. 41.9% on $1,586.00 at risk); hidden when unlimited.
+   AR46 Saved strategies: "Compare as A" puts a saved strategy (aged to today, its saved spot
+        kept for the drift note) into Trade comparison against the builder.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
