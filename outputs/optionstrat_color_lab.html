@@ -1966,8 +1966,11 @@
         );
       };
 
+      // AR36: each leg's share of the position Greeks (same model as the totals, so rows sum to them).
+      const legGreeks = (legs, spot) => legs.map(l => getStrategyGreeks([l], spot));
       const StrategyGreeks = ({ legs, stockPrice }) => {
         const greeks = useMemo(() => getStrategyGreeks(legs, stockPrice), [legs, stockPrice]);
+        const perLeg = useMemo(() => legGreeks(legs, stockPrice), [legs, stockPrice]);
         const fmt = (v) => (Math.abs(v) < 0.01 && v !== 0) ? v.toFixed(4) : v.toFixed(2);
         // AR22: position totals (100 shares per contract); the unit line is visible because the
         // title tooltip cannot be read on touch screens.
@@ -1980,12 +1983,23 @@
             <div className="text-[11px] text-gray-400 mt-1">{unit}</div>
           </div>
         );
+        const cols = ['delta', 'gamma', 'theta', 'vega'];
         return (
+          <div className="space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <GreekCard label="Delta" value={greeks.delta} icon={TrendingUp} colorClass="text-blue-400" unit="share-equivalent ($ per $1 move)" tooltip="Rate of change of value w.r.t. underlying price. +Delta benefits from price rise." />
             <GreekCard label="Gamma" value={greeks.gamma} icon={Activity} colorClass="text-purple-400" unit="delta change per $1 move" tooltip="Rate of change of Delta. +Gamma means Delta accelerates as price rises." />
             <GreekCard label="Theta" value={greeks.theta} icon={Hourglass} colorClass={greeks.theta >= 0 ? 'text-green-400' : 'text-tasty-danger'} unit="$ per day" tooltip="Time decay per day. +Theta benefits from time passing." />
             <GreekCard label="Vega" value={greeks.vega} icon={Sigma} colorClass="text-yellow-400" unit="$ per 1 IV point" tooltip="Sensitivity to 1% IV change. +Vega benefits from IV increase." />
+          </div>
+          {legs.length > 1 && <details className="bg-tasty-panel rounded-lg border border-gray-700 p-3 text-xs">
+            <summary className="cursor-pointer text-gray-300 font-semibold">Greeks by leg</summary>
+            <div className="overflow-x-auto mt-2"><table className="w-full font-mono" aria-label="Greeks by leg">
+              <thead><tr className="text-gray-400 text-left"><th scope="col" className="py-1 pr-2 font-normal">Leg</th>{cols.map(k => <th key={k} scope="col" className="py-1 px-2 text-right font-normal capitalize">{k}</th>)}</tr></thead>
+              <tbody>{legs.map((l, i) => <tr key={l.id ?? i} className="border-t border-gray-800"><th scope="row" className="py-1 pr-2 text-left font-normal text-gray-300 whitespace-nowrap">{legLabel(l)}</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right">{fmt(perLeg[i][k])}</td>)}</tr>)}</tbody>
+              <tfoot><tr className="border-t border-gray-600 text-white"><th scope="row" className="py-1 pr-2 text-left">Total</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right font-bold">{fmt(greeks[k])}</td>)}</tr></tfoot>
+            </table></div>
+          </details>}
           </div>
         );
       };

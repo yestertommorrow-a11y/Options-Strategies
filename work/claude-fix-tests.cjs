@@ -718,6 +718,14 @@ test('AR35 50% profit target day: interpolated on the time-decay curve; none for
   ctx.legs=condor;ctx.d=r.day;const at=vm.runInContext('legs.reduce((s,l)=>s+calculateLegProfit(l,450,d,0),0)',ctx);assert(Math.abs(at-378)<8,'P/L at that day is about 378: '+at);
   assert(html.includes('data-testid="profit-target"'));});
 
+test('AR36 Greeks by leg: rows sum to the position totals; stock delta is 100 per lot; short legs flip sign',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR36: each leg','      const StrategyGreeks')+';globalThis.lg=legGreeks;',ctx);
+  const legs=[{type:'Put',action:'Buy',strike:405,expiry:45,iv:20,price:.71,contracts:1},{type:'Call',action:'Sell',strike:472.5,expiry:45,iv:22,price:5.38,contracts:2},{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:450,contracts:1}];
+  ctx.legs=legs;const rows=ctx.lg(legs,450),tot=vm.runInContext('getStrategyGreeks(legs,450)',ctx);
+  for(const k of ['delta','gamma','theta','vega'])assert(Math.abs(rows.reduce((s,r)=>s+r[k],0)-tot[k])<1e-9,k);
+  assert(Math.abs(rows[2].delta-100)<1e-9,'stock lot delta 100: '+rows[2].delta);assert(rows[1].delta<0&&rows[1].theta>0,'short call: negative delta, positive theta');
+  assert(html.includes('aria-label="Greeks by leg"'));assert(html.includes('{legs.length > 1 && <details'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
