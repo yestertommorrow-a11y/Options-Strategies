@@ -2353,6 +2353,7 @@
       const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
         const [sizeNote, setSizeNote] = useState(null);
+        const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);
         const assignment = useMemo(() => assignmentRisk(legs, stockPrice, model), [legs, stockPrice, model]);
         const addLeg = () => {
           const newLeg = {
@@ -2438,8 +2439,10 @@
             {legs.length > 0 && (() => {
               const step = strikeStep(stockPrice);
               const btn = 'tap-28 px-2.5 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-100 font-semibold disabled:opacity-40';
-              return <div className="flex flex-wrap items-center gap-2 -mt-3 mb-4 text-xs" role="group" aria-label="Adjust whole position">
-                <span className="text-gray-400 mr-1">Whole position:</span>
+              // AR73: on phones the tools start folded (one summary line); the assignment watch stays outside.
+              return <div className="-mt-3 mb-4 text-xs space-y-2"><details open={toolsOpen} onToggle={e => setToolsOpen(e.currentTarget.open)}>
+                <summary className="cursor-pointer text-gray-400 select-none">Whole position tools <span className="text-gray-500">(size, flip, strikes, expiry, risk budget)</span></summary>
+                <div className="flex flex-wrap items-center gap-2 mt-2" role="group" aria-label="Adjust whole position">
                 <button type="button" className={btn} aria-pressed={compact} onClick={() => { setCompact(c => !c); setEditing(null); }} title="Show each leg on one line; tap a leg to edit it">{compact ? 'Expand legs' : 'Compact legs'}</button>
                 <button type="button" className={btn} onClick={() => setLegs(scaleLegs(legs, 2))} title="Double every leg's quantity (entry premiums kept)">Size ×2</button>
                 <button type="button" className={btn} disabled={!canHalve(legs)} onClick={() => setLegs(scaleLegs(legs, 0.5))} title="Halve every leg's quantity (needs even quantities)">Size ½</button>
@@ -2452,6 +2455,7 @@
                   <NumberField aria-label="Risk budget in dollars" invalidHint="Enter a budget above 0" value={null} placeholder="e.g. 1000" className="w-24 bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs font-mono"
                     onCommit={v => { const r = sizeToRisk(legs, Number(v)); if (r.error) { setSizeNote(r.error); return; } setLegs(r.legs); setSizeNote(`Sized to ${r.units} unit${r.units === 1 ? '' : 's'}: max loss ${formatCurrency(r.risk)} of ${formatCurrency(Number(v))}.`); }} /></label>
                 {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
+                </div></details>
                 {assignment.length > 0 && <ul aria-label="Early assignment watch" className="basis-full text-amber-300 space-y-1 list-disc pl-5">{assignment.map(a => <li key={a.id}>{a.text}</li>)}</ul>}
               </div>;
             })()}

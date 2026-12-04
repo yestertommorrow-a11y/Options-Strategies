@@ -1025,6 +1025,12 @@ test('AR72 legs toolbar is compact on phones; full names kept as accessible labe
   assert(bar.includes('text-sm sm:text-base'));assert(bar.includes('aria-label="Undo leg edit"'));assert(bar.includes('Undo<span className="hidden sm:inline"> leg edit</span>'));
   assert(bar.includes('aria-label="Copy share link"'));assert(bar.includes('<span className="sm:hidden">Share link</span>'));assert(bar.includes('aria-label="Import strategy JSON"'),'file input keeps its label');});
 
+test('AR73 whole-position tools fold on phones; the early assignment watch stays visible',()=>{
+  const blk=slice('              // AR73: on phones the tools start folded','            {/* Leg editor layout');
+  assert(blk.includes('<details open={toolsOpen} onToggle={e => setToolsOpen(e.currentTarget.open)}>'));assert(html.includes('const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);'));
+  const close=blk.indexOf('</details>'),watch=blk.indexOf('aria-label="Early assignment watch"');assert(close>0&&watch>close,'assignment watch outside the fold');
+  assert(blk.indexOf('aria-label="Risk budget in dollars"')<close,'tools inside the fold');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
