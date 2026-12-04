@@ -837,6 +837,7 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR81 Payoff chart: "$ P/L" / "% of risk" toggle; the y-axis and tooltip show P/L as a percent
         of the modeled max loss (disabled when the loss is unlimited).
    AR82 Payoff chart: the days slider shows the calendar date it points at (T+10 Days Dec 14).
+   AR83 What-if: the days field shows its calendar date too.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
