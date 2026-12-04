@@ -1474,6 +1474,18 @@
       const comparisonRows = (a,b,spot,days,ivShift,model,absoluteIv=null) => [-.1,0,.1].map(move=>({move,price:spot*(1+move),
         a:a.reduce((sum,l)=>sum+calculateLegProfit({...l,model,iv:absoluteIv ?? l.iv},spot*(1+move),days,ivShift),0),
         b:b.reduce((sum,l)=>sum+calculateLegProfit({...l,model,iv:absoluteIv ?? l.iv},spot*(1+move),days,ivShift),0)}));
+      // AR41: A and B P/L across a price range under the same assumptions as the table, plus where B
+      // beats A. Colors validated with the dataviz palette script (dark surface): A #a855f7 dashed, B #10b981.
+      const COMPARE_COLORS = { a: '#a855f7', b: '#10b981' };
+      const comparisonCurve = (a, b, spot, days, ivShift, model, absoluteIv = null, range = 0.25, steps = 40) => {
+        if (!(spot > 0)) return [];
+        const value = (legs, price) => legs.reduce((sum, l) => sum + calculateLegProfit({ ...l, model, iv: absoluteIv ?? l.iv }, price, days, ivShift), 0);
+        return Array.from({ length: steps + 1 }, (_, i) => {
+          const price = spot * (1 - range + 2 * range * i / steps);
+          const va = value(a, price), vb = value(b, price);
+          return { price, a: va, b: vb, diff: vb - va };
+        });
+      };
       // L5: the common IV starts at the builder's current IV (not a fixed 20%), and can be switched
       // off so each leg keeps its own IV, matching what the payoff chart shows for B.
       const initialComparisonIv = currentIv => Number.isFinite(currentIv) && currentIv > 0 && currentIv <= 500 ? Math.round(currentIv * 10) / 10 : 20;
@@ -1498,8 +1510,37 @@
           {snapshot && !compatible && <p className="text-amber-300 mt-3">A uses {snapshot.symbol}; capture a strategy for {symbol} to compare.</p>}
           {compatible && spotDriftNote(snapshot.spot, spot) && <p role="status" className="text-amber-300 text-sm mt-3">{spotDriftNote(snapshot.spot, spot)}</p>}
           {compatible && <><div className="flex flex-wrap gap-4 my-4 text-sm"><label>Days passed <NumberField aria-label="Comparison days" invalidHint={`Enter 0 to ${horizon}`} value={effectiveDays} onCommit={v=>{const n=Number(v);if(n<0||n>horizon)return false;setDays(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label><label className="flex items-center gap-2"><input type="checkbox" checked={ownIv} onChange={e=>setOwnIv(e.target.checked)}/>Use each leg's own IV</label>{!ownIv && <label>Common option IV % <NumberField aria-label="Comparison common IV" invalidHint="Enter 0 to 500" value={absoluteIv} onCommit={v=>{const n=Number(v);if(n<0||n>500)return false;setAbsoluteIv(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label>}<label>IV shift (points) <NumberField aria-label="Comparison IV shift" invalidHint="Enter -50 to 50" value={shift} onCommit={v=>{const n=Number(v);if(n<-50||n>50)return false;setShift(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label></div>
+          <ComparisonChart points={comparisonCurve(snapshot.legs, legs, spot, effectiveDays, shift, model, ownIv ? null : absoluteIv, Math.max(chartRangePercent(snapshot.legs, spot), chartRangePercent(legs, spot)))} spot={spot} />
           <div className="lab-grid"><table><thead><tr><th>Spot move</th><th>A · captured</th><th>B · builder</th><th>B minus A</th></tr></thead><tbody>{rows.map(r=><tr key={r.move}><th>{r.move>0?'+':''}{r.move*100}%</th>{[r.a,r.b,r.b-r.a].map((v,i)=><td key={i} style={{background:v>=0?'#164e48':'#53283d',color:v>=0?'#baf9e8':'#ffd4dd'}}>{signedCurrency(v)}</td>)}</tr>)}</tbody></table></div></>}
         </section>;
+      };
+      const ComparisonChart = ({ points, spot }) => {
+        if (points.length < 2) return null;
+        const vals = points.flatMap(p => [p.a, p.b]);
+        const ticks = niceTicks(Math.min(...vals), Math.max(...vals), 6);
+        const better = points.filter(p => p.diff > 0.005).length, worse = points.filter(p => p.diff < -0.005).length;
+        return <figure className="my-4" aria-label="A and B P/L across prices">
+          <div className="flex flex-wrap gap-4 text-xs text-gray-300 mb-2" aria-hidden="true">
+            <span className="flex items-center gap-2"><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke={COMPARE_COLORS.a} strokeWidth="2" strokeDasharray="5 3" /></svg>A · captured</span>
+            <span className="flex items-center gap-2"><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke={COMPARE_COLORS.b} strokeWidth="2" /></svg>B · builder</span>
+          </div>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
+              <ComposedChart data={points} margin={{ top: 18, right: 12, left: 4, bottom: 0 }}>
+                <CartesianGrid stroke="#2a2a2a" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="price" type="number" domain={['dataMin', 'dataMax']} stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} tickFormatter={axisCurrency} />
+                <YAxis stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} width={56} tickFormatter={v => axisCurrency(v, Math.max(...ticks.map(Math.abs)))} />
+                <ReferenceLine y={0} stroke="#555" />
+                <ReferenceLine x={spot} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#9ca3af', fontSize: 10 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }} cursor={{ stroke: '#888', strokeDasharray: '3 3' }}
+                  labelFormatter={v => `Price: ${formatCurrency(Number(v))}`} formatter={(v, name) => [signedCurrency(v), name === 'a' ? 'A · captured' : 'B · builder']} />
+                <Line type="monotone" dataKey="a" stroke={COMPARE_COLORS.a} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="b" stroke={COMPARE_COLORS.b} strokeWidth={2} dot={false} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <figcaption className="text-xs text-gray-400 mt-1">B is ahead of A at {better} of {points.length} sampled prices and behind at {worse}.</figcaption>
+        </figure>;
       };
       const LEG_COLORS = ['#67e8f9','#c4b5fd','#f9a8d4','#fdba74','#a3e635','#93c5fd'];
       // Y-axis ticks on a 1/2/2.5/5 x 10^n step that always include $0, so the axis reads in

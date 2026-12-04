@@ -757,6 +757,16 @@ test('AR40 breakeven distance from spot as a signed percentage',()=>{
   assert.equal(ctx.bd(100,0),null);assert.equal(ctx.bd(NaN,450),null);
   assert(html.includes('<StrategySummary legs={legs} spot={currentPrice} />'));assert(html.includes('data-testid="breakeven-distance"'));});
 
+test('AR41 comparison overlay: A and B curves match the table model; range centred on spot',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const comparisonRows','      // AR41: A and B')+slice('      // AR41: A and B','      // L5: the common IV')+';globalThis.cc={comparisonCurve,comparisonRows,COMPARE_COLORS};',ctx);
+  const A=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:1}],B=[{type:'Put',action:'Sell',strike:100,expiry:30,iv:25,price:2.5,contracts:1}];
+  const m={rate:.05,dividend:0,commission:0,stockCommission:0,slippage:0};
+  const pts=ctx.cc.comparisonCurve(A,B,100,10,2,m,null,.1,20);assert.equal(pts.length,21);assert(Math.abs(pts[0].price-90)<1e-9&&Math.abs(pts[20].price-110)<1e-9&&Math.abs(pts[10].price-100)<1e-9);
+  const rows=ctx.cc.comparisonRows(A,B,100,10,2,m,null);for(const [i,r] of [[0,rows[0]],[10,rows[1]],[20,rows[2]]]){assert(Math.abs(pts[i].a-r.a)<1e-9&&Math.abs(pts[i].b-r.b)<1e-9,'matches table at '+r.price);assert(Math.abs(pts[i].diff-(r.b-r.a))<1e-9);}
+  const common=ctx.cc.comparisonCurve(A,B,100,10,0,m,30,.1,4);const own=ctx.cc.comparisonCurve(A,B,100,10,0,m,null,.1,4);assert(common[2].b!==own[2].b,'common IV option applies');
+  assert.equal(ctx.cc.comparisonCurve(A,B,0,0,0,m).length,0);assert.deepEqual(JSON.parse(JSON.stringify(ctx.cc.COMPARE_COLORS)),{a:'#a855f7',b:'#10b981'});
+  assert(html.includes('strokeDasharray="6 4"'),'A dashed: identity not by color alone');assert(html.includes('<ComparisonChart points={comparisonCurve('));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
