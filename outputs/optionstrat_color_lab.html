@@ -2322,6 +2322,16 @@
         if (extrinsic >= 0.10 && l.expiry > 5) return null;
         return { id: l.id, text: `Short ${l.type} ${l.strike} is ${formatCurrency(intrinsic)} in the money with about ${formatCurrency(extrinsic)} of time value left${l.expiry <= 5 ? ` and ${l.expiry} day${l.expiry === 1 ? '' : 's'} to expiry` : ''}: early assignment is possible.` };
       }).filter(Boolean);
+      // AR77: entry prices far from the model at the leg's own IV (over 30% and over $0.20 a share)
+      // are flagged as possible typos or stale quotes; also prices below intrinsic value.
+      const priceCheck = (legs, spot, model) => legs.filter(l => l.type !== OptionType.Stock && l.expiry > 0).map(l => {
+        const fair = calculateOptionPrice(spot, l.strike, l.expiry / 365, model.rate, l.iv / 100, l.type, model.dividend);
+        const intrinsic = l.type === OptionType.Call ? Math.max(spot - l.strike, 0) : Math.max(l.strike - spot, 0);
+        if (l.price + 0.01 < intrinsic) return { id: l.id, text: `${l.type} ${l.strike}: entry ${formatCurrency(l.price)} is below intrinsic value ${formatCurrency(intrinsic)}.` };
+        const gap = Math.abs(l.price - fair);
+        if (gap > 0.2 && gap > 0.3 * Math.max(fair, 0.01)) return { id: l.id, text: `${l.type} ${l.strike}: entry ${formatCurrency(l.price)} vs model ${formatCurrency(fair)} at IV ${l.iv}%. Check the price or the IV.` };
+        return null;
+      }).filter(Boolean);
       // AR55: the other side of the trade: every Buy becomes a Sell and back, entry prices kept, so a
       // credit spread shows as the matching debit spread (and the payoff mirrors around zero).
       const flipSides = legs => legs.map(l => ({ ...l, action: l.action === ActionType.Buy ? ActionType.Sell : ActionType.Buy }));
@@ -2363,6 +2373,7 @@
         const [sizeNote, setSizeNote] = useState(null);
         const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);
         const assignment = useMemo(() => assignmentRisk(legs, stockPrice, model), [legs, stockPrice, model]);
+        const priceFlags = useMemo(() => priceCheck(legs, stockPrice, model), [legs, stockPrice, model]);
         const addLeg = () => {
           const newLeg = {
             id: Math.random().toString(36).substr(2, 9),
@@ -2465,6 +2476,7 @@
                 {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
                 </div></details>
                 {assignment.length > 0 && <ul aria-label="Early assignment watch" className="basis-full text-amber-300 space-y-1 list-disc pl-5">{assignment.map(a => <li key={a.id}>{a.text}</li>)}</ul>}
+                {priceFlags.length > 0 && <ul aria-label="Price check" className="text-sky-200 space-y-1 list-disc pl-5">{priceFlags.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
               </div>;
             })()}
             {/* Leg editor layout follows the width of THIS panel (container query), not the window:

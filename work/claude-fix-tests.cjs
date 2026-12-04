@@ -1052,6 +1052,18 @@ test('AR76 back up / restore all saved strategies: validated, duplicates skipped
   const again=vm.runInContext('mergeBackup',ctx)(r.list,raw);assert.equal(again.added,0);assert.equal(again.list.length,2,'restoring twice adds nothing');
   assert(html.includes('if(Array.isArray(JSON.parse(text))){const r=mergeBackup(savedStrategies,text);'));assert(html.includes('>Back up all</button>'));});
 
+test('AR77 price check: far-from-model and below-intrinsic entries flagged; fair prices pass',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR77: entry prices far from the model','      // AR55: the other side')+';globalThis.pc=priceCheck;',ctx);
+  const model={rate:.04,dividend:0},cp=vm.runInContext('calculateOptionPrice',ctx);
+  const fair=Number(cp(100,105,30/365,.04,.2,'Call',0).toFixed(2));
+  const L=o=>({id:'x',type:'Call',action:'Buy',strike:105,expiry:30,iv:20,price:fair,contracts:1,...o});
+  assert.equal(ctx.pc([L({})],100,model).length,0,'model price passes');
+  const typo=ctx.pc([L({price:fair*10})],100,model);assert.equal(typo.length,1);assert(typo[0].text.includes('vs model'));
+  assert.equal(ctx.pc([L({price:fair+0.15})],100,model).length,0,'small absolute gaps pass');
+  const below=ctx.pc([L({type:'Put',strike:120,price:10})],100,model);assert(below[0].text.includes('below intrinsic value $20.00'));
+  assert.equal(ctx.pc([{id:'s',type:'Stock',strike:0,expiry:0,iv:0,price:1}],100,model).length,0);
+  assert(html.includes('aria-label="Price check"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
