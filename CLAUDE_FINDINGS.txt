@@ -799,6 +799,15 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR57 Payoff chart: dotted 50% target / 50% stop lines and the spot prices where the
         simulated curve reaches them (nearest each side of spot).
    AR58 Redo for leg edits (button, Ctrl+Y / Ctrl+Shift+Z); redo is dropped after any other change.
+   AR59 Leg editor: calendar expiry date under DTE (recorded date, else today + DTE); weekend
+        dates flagged in amber.
+   AR60 "Use Fri" moves a weekend expiry to the Friday before; typing a DTE now clears a stale
+        recorded expiry date (before, the saved date could disagree with an edited DTE).
+   AR61 Leg editor: move leg up / down (undoable).
+   AR62 Payoff chart: optional "Stock, same delta" line (shares = position delta, through spot).
+   AR63 prefers-reduced-motion also turns off scripted smooth scrolling (dock, shortcuts, compare).
+   AR64 Mobile dock marks the section being read (aria-current). Note: scripted scrolls in a
+        hidden browser pane deliver scroll events late; verified with real wheel scrolling.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
