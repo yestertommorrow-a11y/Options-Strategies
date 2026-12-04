@@ -1737,8 +1737,20 @@
         const points = Array.from({ length: steps + 1 }, (_, i) => { const day = horizon * i / steps; return { day: Math.round(day * 100) / 100, pl: pl(day) }; });
         return { horizon, points, today: points[0].pl, atExpiry: points[points.length - 1].pl, firstDay: horizon >= 1 ? pl(1) - pl(0) : null };
       };
+      // AR35: first day the modeled P/L at unchanged spot reaches a share of max profit (credit-trade
+      // management rule, e.g. 50%). Null when max profit is unlimited/zero or the target is never reached.
+      const profitTargetDay = (curve, maxProfit, share = 0.5) => {
+        if (!curve || typeof maxProfit !== 'number' || !(maxProfit > 0.005)) return null;
+        const goal = maxProfit * share;
+        const i = curve.points.findIndex(p => p.pl >= goal - 1e-9);
+        if (i < 0) return null;
+        if (i === 0) return { day: 0, goal };
+        const a = curve.points[i - 1], b = curve.points[i];
+        return { day: a.day + (goal - a.pl) / (b.pl - a.pl) * (b.day - a.day), goal };
+      };
       const TimeDecayChart = ({ legs, stockPrice }) => {
         const c = useMemo(() => timeDecayCurve(legs, stockPrice), [legs, stockPrice]);
+        const target = useMemo(() => profitTargetDay(c, calculateStrategyMetrics(legs).maxProfit), [c, legs]);
         if (!c || c.horizon <= 0) return null;
         const ticks = niceTicks(Math.min(0, ...c.points.map(p => p.pl)), Math.max(0, ...c.points.map(p => p.pl)), 5);
         return <section className="lab-panel" aria-label="Time decay at current spot">
@@ -1756,13 +1768,17 @@
                 <XAxis dataKey="day" type="number" domain={[0, c.horizon]} stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} tickFormatter={d => `T+${Math.round(d)}`} />
                 <YAxis stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} width={56} tickFormatter={v => axisCurrency(v, Math.max(...ticks.map(Math.abs)))} />
                 <ReferenceLine y={0} stroke="#555" />
+                {target && <ReferenceLine x={target.day} stroke="#fcd34d" strokeDasharray="3 4" label={{ value: '50% target', fill: '#fcd34d', fontSize: 10, position: 'insideTopLeft' }} />}
                 <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }} cursor={{ stroke: '#888', strokeDasharray: '3 3' }}
                   formatter={v => [signedCurrency(v), 'P/L at spot']} labelFormatter={d => `Day ${Number(d).toFixed(1)} of ${c.horizon}`} />
                 <Line type="monotone" dataKey="pl" stroke="#00d09c" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-xs text-gray-400 mt-2">Underlying unchanged, IV unchanged, shared costs included. Later-expiring legs keep their modeled time value.</p>
+          <p className="text-xs text-gray-300 mt-2" data-testid="profit-target">{target
+            ? `50% of max profit (${formatCurrency(target.goal)}) is reached around day ${Math.ceil(target.day)} of ${c.horizon} if spot and IV hold.`
+            : 'A 50% of max profit target is not reached before first expiry at this spot (or max profit is unlimited).'}</p>
+          <p className="text-xs text-gray-400 mt-1">Underlying unchanged, IV unchanged, shared costs included. Later-expiring legs keep their modeled time value.</p>
         </section>;
       };
 

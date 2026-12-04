@@ -707,6 +707,17 @@ test('AR34 provenance and pricing panels collapse on small screens with a one-li
   const prov=html.slice(html.indexOf('aria-label="Data provenance"'),html.indexOf('aria-label="Shared pricing and costs"'));
   assert(prov.indexOf('</details>')<prov.indexOf('{loadNotice &&'),'load notice is outside the collapsible part');assert(prov.indexOf('</details>')<prov.indexOf('{draftSymbol!==symbol'),'ticker warning stays visible');});
 
+test('AR35 50% profit target day: interpolated on the time-decay curve; none for unlimited or unreached',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR30: modeled P/L if','      const TimeDecayChart')+';globalThis.pt={timeDecayCurve,profitTargetDay};',ctx);
+  const curve={points:[{day:0,pl:0},{day:10,pl:100},{day:20,pl:300}]};
+  assert.equal(ctx.pt.profitTargetDay(curve,400).day,15,'200 is halfway between day 10 and 20');assert.equal(ctx.pt.profitTargetDay(curve,400).goal,200);
+  assert.equal(ctx.pt.profitTargetDay(curve,1000),null,'never reached');assert.equal(ctx.pt.profitTargetDay(curve,'Unlimited'),null);assert.equal(ctx.pt.profitTargetDay(null,400),null);
+  assert.equal(ctx.pt.profitTargetDay({points:[{day:0,pl:300}]},400).day,0);
+  const condor=[['Put','Buy',405,.71],['Put','Sell',427.5,3.57],['Call','Sell',472.5,5.38],['Call','Buy',495,.68]].map(([type,action,strike,price])=>({type,action,strike,price,expiry:45,iv:20,contracts:1}));
+  const c=ctx.pt.timeDecayCurve(condor,450);const r=ctx.pt.profitTargetDay(c,756);assert(r.day>15&&r.day<40,'condor reaches 50% mid-life: '+r.day);
+  ctx.legs=condor;ctx.d=r.day;const at=vm.runInContext('legs.reduce((s,l)=>s+calculateLegProfit(l,450,d,0),0)',ctx);assert(Math.abs(at-378)<8,'P/L at that day is about 378: '+at);
+  assert(html.includes('data-testid="profit-target"'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
