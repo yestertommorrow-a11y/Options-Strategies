@@ -768,6 +768,12 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR41 Trade comparison: A vs B P/L overlay across prices, same model as the table (checked at
         -10/0/+10%). Colors #a855f7 / #10b981 pass the dataviz palette validator on the dark
         surface; A is also dashed so identity is not color alone.
+   AR42 Print / PDF: heading with ticker, spot, source, time and a not-advice line; buttons,
+        dock and chips hidden; panels kept whole; collapsed panels opened for printing and closed
+        after. Verified with Edge --print-to-pdf: 7 pages, no buttons, pricing and provenance
+        content present.
+   AR43 Compact legs: one line per leg (tap to edit one at a time, Done to collapse), default on
+        small screens. A four-leg condor goes from 1322 px to 218 px tall at 375 px wide.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT

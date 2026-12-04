@@ -26,7 +26,8 @@ Everything is calculated in your browser with Black-Scholes (continuous dividend
   chart with the 50%-profit day, Greeks by leg, breakeven distance from spot, an A-vs-B overlay
   chart, and whole-position tools (size ×2 / ½, shift all strikes).
 - Phones: a bottom dock with max profit / loss and jumps to Legs / Chart / Scenarios,
-  collapsible info panels, swipe the chart sideways to move time, recent-ticker chips. Laptops: keyboard shortcuts (`/`, `L`, `C`, `S`, `?`, Ctrl+Z).
+  collapsible info panels, compact one-line legs, swipe the chart sideways to move time,
+  recent-ticker chips. Laptops: Print / PDF report. Laptops: keyboard shortcuts (`/`, `L`, `C`, `S`, `?`, Ctrl+Z).
 - Installable (Add to Home Screen / Install app) and usable offline after the first visit. Only
   the app's own files and code libraries are cached, never quotes or tickers.
 - Optional, off-by-default LLM helpers (price lookup and Python code generation) that require
