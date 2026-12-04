@@ -678,6 +678,15 @@ test('AR31 installable + offline: manifest, icons, and a service worker that nev
   assert(!hit('https://u.github.io/x','POST'),'non-GET ignored');
   assert(html.includes('never quotes, tickers or strategies'),'charter discloses offline storage');});
 
+test('AR32 chart PNG export: wrapped SVG has background, escaped caption and offset chart',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR32: chart image export','      const exportChartPng')+';globalThis.ex={xmlEscape,prepareChartSvg};',ctx);
+  const out=ctx.ex.prepareChartSvg('<svg class="recharts-surface" width="600" height="400"><path d="M0 0"/></svg>',600,400,'SPY <payoff> & "T+0"');
+  assert(out.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="448"'));assert(out.includes('<rect width="100%" height="100%" fill="#0b1220"/>'));
+  assert(out.includes('SPY &lt;payoff&gt; &amp; &quot;T+0&quot;'),'caption escaped');assert(out.includes('<svg x="0" y="36" width="600" height="400" class="recharts-surface">'),'chart offset below caption, size attributes not duplicated');
+  const tag=out.slice(out.indexOf('<svg x='),out.indexOf('>',out.indexOf('<svg x=')));for(const at of ['width','height'])assert.equal((tag.match(new RegExp(' '+at+'=','g'))||[]).length,1,'one '+at);
+  assert.equal((out.match(/<svg/g)||[]).length,2);assert(out.endsWith('</svg></svg>'));
+  assert(html.includes('aria-label="Save chart as PNG"'));assert(html.includes("matchMedia('(pointer: coarse)')"),'share sheet only on touch devices');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

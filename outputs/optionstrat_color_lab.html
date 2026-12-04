@@ -1697,6 +1697,35 @@
         </div>;
       };
 
+      // AR32: chart image export. Wraps the chart's own SVG with a solid background and a caption so the
+      // PNG reads on its own (light or dark viewers); the caption is XML-escaped.
+      const xmlEscape = t => String(t).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
+      const prepareChartSvg = (svgMarkup, width, height, caption, background = '#0b1220') => {
+        // The chart's own size attributes are replaced, not duplicated: a repeated attribute is invalid XML.
+        const inner = svgMarkup.replace(/^<svg\b([^>]*)>/, (_, attrs) => `<svg x="0" y="36" width="${width}" height="${height}"${attrs.replace(/\s(?:width|height|x|y)="[^"]*"/g, '')}>`);
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height + 48}" viewBox="0 0 ${width} ${height + 48}" font-family="Inter, Arial, sans-serif">`
+          + `<rect width="100%" height="100%" fill="${background}"/>`
+          + `<text x="16" y="24" fill="#e5e7eb" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600">${xmlEscape(caption)}</text>`
+          + inner + '</svg>';
+      };
+      const exportChartPng = async (svgEl, caption, fileName) => {
+        const { width, height } = svgEl.getBoundingClientRect();
+        const markup = prepareChartSvg(new XMLSerializer().serializeToString(svgEl), Math.round(width), Math.round(height), caption);
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup);
+        await img.decode();
+        const canvas = document.createElement('canvas'), scale = 2;
+        canvas.width = img.width * scale; canvas.height = img.height * scale;
+        const g = canvas.getContext('2d'); g.scale(scale, scale); g.drawImage(img, 0, 0);
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+          try { await navigator.share({ files: [file], title: caption }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
+        }
+        const url = URL.createObjectURL(blob), link = document.createElement('a');
+        link.href = url; link.download = fileName; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return 'downloaded';
+      };
       // AR30: modeled P/L if the underlying stays at today's spot, from today to the first option expiry
       // (time decay alone; IV unchanged). Null when there is no option leg.
       const timeDecayCurve = (legs, spot) => {
@@ -1811,6 +1840,11 @@
                   <div className="hidden md:flex text-[10px] text-gray-500 items-center gap-2">
                     <Move size={12} /><span>↔ Time, ↕ Vol</span>
                   </div>
+                  <button type="button" title="Save the chart as a PNG image (share sheet on phones)" aria-label="Save chart as PNG"
+                    onClick={() => { const svg = plotRef.current?.querySelector('svg.recharts-surface'); if (svg) exportChartPng(svg, `Payoff at ${formatCurrency(stockPrice)} spot · T+${simulatedDays} days · IV ${ivAdjustment >= 0 ? '+' : ''}${ivAdjustment}% · ${new Date().toLocaleDateString()}`, `payoff_${localDateStamp()}.png`).catch(() => {}); }}
+                    className="p-1.5 bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 text-gray-400 hover:text-white transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-widest">
+                    <Download size={14} /> PNG
+                  </button>
                   <button onClick={() => setIsFullScreen(!isFullScreen)}
                     className="p-1.5 bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 text-gray-400 hover:text-white transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-widest">
                     {isFullScreen ? <><Minimize2 size={14} /> Close</> : <><Maximize2 size={14} /> Fullscreen</>}
