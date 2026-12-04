@@ -831,6 +831,9 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    AR79 Header: quote age next to the price ("4 min old"; amber after 20 minutes; refreshed
         every 30 s). Unit-checked; not seen with a live quote because the free feeds were
         blocked in the test browser during this round (the badge is hidden without a quote).
+   AR80 Saved strategies: modeled P/L now at the current spot for the ticker on screen (legs
+        aged to today as a load would, saved IVs and model). Verified: +$0.36 at $450 matches
+        the Scenario Lab "now" cell; -$239.15 after setting spot to $470.
 
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
