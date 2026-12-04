@@ -2149,6 +2149,8 @@
         return { ...l, strike, premiumSource: 'Theoretical model', quoteTimestamp: null,
           price: parseFloat(calculateOptionPrice(spot, strike, l.expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
       });
+      // AR43: compact legs (one line per leg; tap to edit one at a time). Starts on for small screens.
+      const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
         const addLeg = () => {
           const newLeg = {
@@ -2160,6 +2162,8 @@
           setLegs([...legs, newLeg]);
         };
         const removeLeg = (id) => setLegs(legs.filter((l) => l.id !== id));
+        const [compact, setCompact] = useState(() => !startPanelsOpen());
+        const [editing, setEditing] = useState(null);
         const updateLeg = (id, field, value) => {
           const updated = legs.map((l) => {
             if (l.id !== id) return l;
@@ -2233,6 +2237,7 @@
               const btn = 'tap-28 px-2.5 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-100 font-semibold disabled:opacity-40';
               return <div className="flex flex-wrap items-center gap-2 -mt-3 mb-4 text-xs" role="group" aria-label="Adjust whole position">
                 <span className="text-gray-400 mr-1">Whole position:</span>
+                <button type="button" className={btn} aria-pressed={compact} onClick={() => { setCompact(c => !c); setEditing(null); }} title="Show each leg on one line; tap a leg to edit it">{compact ? 'Expand legs' : 'Compact legs'}</button>
                 <button type="button" className={btn} onClick={() => setLegs(scaleLegs(legs, 2))} title="Double every leg's quantity (entry premiums kept)">Size ×2</button>
                 <button type="button" className={btn} disabled={!canHalve(legs)} onClick={() => setLegs(scaleLegs(legs, 0.5))} title="Halve every leg's quantity (needs even quantities)">Size ½</button>
                 <button type="button" className={btn} disabled={!canShift(legs, -step)} onClick={() => setLegs(shiftStrikes(legs, -step, stockPrice, model))} title="Move every option strike down and reprice with the model">Strikes −{step}</button>
@@ -2247,9 +2252,18 @@
                 const isStock = leg.type === OptionType.Stock;
                 const field = 'w-full bg-gray-900 border border-gray-700 text-white rounded px-2.5 py-2 text-sm font-mono leg-input';
                 const off = isStock ? ' opacity-30 cursor-not-allowed' : '';
+                if (compact && editing !== leg.id) return (
+                  <div key={leg.id} className="flex items-center gap-2 bg-tasty-dark rounded border border-gray-800">
+                    <button type="button" onClick={() => setEditing(leg.id)} aria-label={`Edit leg ${legIndex + 1}: ${compactLegText(leg)}`}
+                      className="flex-1 min-w-0 text-left font-mono text-sm px-3 py-3 truncate hover:bg-gray-800 rounded">
+                      <span className={leg.action === ActionType.Buy ? 'text-tasty-accent' : 'text-tasty-danger'}>{compactLegText(leg).split(' ')[0]}</span> {compactLegText(leg).split(' ').slice(1).join(' ')}
+                    </button>
+                    <span className="text-xs text-gray-400 pr-3" aria-hidden="true">Edit ▸</span>
+                  </div>
+                );
                 return (
                   <div key={leg.id} className="leg-row bg-tasty-dark p-3 rounded border border-gray-800 hover:border-gray-600 transition-colors">
-                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button></div>
+                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button>{compact && <button type="button" onClick={() => setEditing(null)} className="tap-28 px-2 -my-1 rounded text-gray-200 bg-gray-800 hover:bg-gray-700">Done</button>}</div>
                     <label className="leg-field">
                       <span className="leg-label" title="Buy or sell">Action</span>
                       <select aria-label={`Leg ${legIndex + 1} action`} value={leg.action} onChange={(e) => updateLeg(leg.id, 'action', e.target.value)} className={`w-full bg-gray-900 border border-gray-700 rounded px-2 py-2 text-sm font-bold leg-input ${leg.action === ActionType.Buy ? 'text-tasty-accent' : 'text-tasty-danger'}`}>

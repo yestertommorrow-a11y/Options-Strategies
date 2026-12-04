@@ -777,6 +777,13 @@ test('AR42 print / PDF: print styles hide controls and dock, keep panels whole; 
   assert(html.includes("window.addEventListener('beforeprint', before)"));
   assert(html.includes('onClick={() => window.print()}'));assert(html.includes('className="print-only'));});
 
+test('AR43 compact legs: one line per leg, tap to edit one at a time, starts compact on small screens',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR43: compact legs','      const StrategyBuilder')+';globalThis.cl=compactLegText;',ctx);
+  assert.equal(ctx.cl({action:'Sell',contracts:2,type:'Call',strike:472.5,expiry:45,price:5.38}),'SELL 2 Call 472.5 · 45d @ 5.38');
+  assert.equal(ctx.cl({action:'Buy',contracts:1,type:'Stock',strike:0,expiry:0,price:450}),'BUY 1 Stock @ 450');
+  assert(html.includes('const [compact, setCompact] = useState(() => !startPanelsOpen());'));assert(html.includes('if (compact && editing !== leg.id) return ('));
+  assert(html.includes('aria-pressed={compact}'));assert(html.includes('{compact && <button type="button" onClick={() => setEditing(null)}'));});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
