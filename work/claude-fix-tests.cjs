@@ -665,6 +665,19 @@ test('AR30 time-decay curve: P/L at spot from today to first expiry, endpoints m
   assert.equal(ctx.td([{type:'Stock',action:'Buy',strike:0,price:450,expiry:0,iv:0,contracts:1}],450),null);
   assert(html.includes('<TimeDecayChart legs={legs} stockPrice={currentPrice} />'));});
 
+test('AR31 installable + offline: manifest, icons, and a service worker that never touches quote or relay traffic',async()=>{
+  const man=JSON.parse(fs.readFileSync('outputs/manifest.webmanifest','utf8'));assert.equal(man.display,'standalone');assert.equal(man.start_url,'./optionstrat_color_lab.html');
+  for(const i of man.icons){assert(fs.existsSync('outputs/'+i.src),i.src);if(i.type==='image/png'){const b=fs.readFileSync('outputs/'+i.src);const [w,h]=i.sizes.split('x').map(Number);assert.equal(b.readUInt32BE(16),w);assert.equal(b.readUInt32BE(20),h);}}
+  for(const tag of ['<link rel="manifest" href="manifest.webmanifest" />','<link rel="apple-touch-icon" href="icon-192.png" />',"navigator.serviceWorker.register('sw.js')"])assert(html.includes(tag),tag);
+  const listeners={};const responded=[];const sw=vm.createContext({URL,Promise,self:{location:{origin:'https://u.github.io'},addEventListener:(n,f)=>{listeners[n]=f;},skipWaiting(){},clients:{claim(){}}},
+    caches:{open:async()=>({put(){}}),match:async()=>null,keys:async()=>[]},fetch:async()=>({ok:true,clone(){return this;}})});
+  vm.runInContext(fs.readFileSync('outputs/sw.js','utf8'),sw);
+  const hit=(url,method='GET')=>{let r=false;listeners.fetch({request:{url,method},respondWith:()=>{r=true;}});return r;};
+  assert(hit('https://u.github.io/Options-Strategies/outputs/optionstrat_color_lab.html'),'own page cached');assert(hit('https://esm.sh/recharts@3.5.1'),'libraries cached');
+  for(const u of ['https://r.jina.ai/https://query1.finance.yahoo.com/v8/finance/chart/SPY','https://api.allorigins.win/raw?url=x','https://api.codetabs.com/v1/proxy?quest=x','https://cdn.cboe.com/api/global/delayed_quotes/options/SPY.json','https://query1.finance.yahoo.com/v8/finance/chart/SPY'])assert(!hit(u),'never cached: '+u);
+  assert(!hit('https://u.github.io/x','POST'),'non-GET ignored');
+  assert(html.includes('never quotes, tickers or strategies'),'charter discloses offline storage');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

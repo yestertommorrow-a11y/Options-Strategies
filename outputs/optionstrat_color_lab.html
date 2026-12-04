@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OptionStrat Pro — Color Lab</title>
+    <!-- AR31: installable on phones and laptops; works offline after the first visit -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#080e20" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Color Lab" />
+    <script>
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      }
+    </script>
 
     <!-- Tailwind CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -219,7 +231,8 @@
         knownLimitations: [
           'Live quotes come from the Yahoo Finance chart endpoint and option chains from CBOE’s free delayed public feed — prices may be delayed up to 15 minutes',
           'Browser pages cannot call these endpoints directly (no CORS headers), so requests pass through free public relays (r.jina.ai, api.allorigins.win, api.codetabs.com). The relays see every ticker you load; treat relayed data as untrusted until verified against a broker or exchange site',
-          'SPY is fetched automatically when the page opens, before you do anything',
+          'SPY is fetched automatically when the page opens, before you do anything (not when the page is opened from a share link)',
+          'For offline use the page stores its own files and code libraries in this browser (never quotes, tickers or strategies); clear this site’s data to remove them',
           'Extracted LLM prices (optional feature) come from an unauthenticated web search — NOT a market data feed',
           'Generated Python code is NOT sandbox-executed; results may contain numerical errors',
           'Black-Scholes assumes European exercise, lognormal returns and constant volatility',
