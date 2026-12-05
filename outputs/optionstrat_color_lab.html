@@ -4,6 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OptionStrat Pro — Color Lab</title>
+    <!-- AR31: installable on phones and laptops; works offline after the first visit -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="theme-color" content="#080e20" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Color Lab" />
+    <script>
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+      }
+    </script>
 
     <!-- Tailwind CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -56,7 +68,8 @@
       input[type=number] { font-variant-numeric: tabular-nums; }
       .bg-tasty-panel { background: linear-gradient(145deg,#252c35,#20252c); }
       .bg-tasty-dark { background-color: #171d25; }
-      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+      /* AR63: reduced motion also turns off smooth scrolling (JS scrolls read the same setting). */
+      @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
       body { background: #080e20; }
       .bg-black { background-color: #080e20; }
       header { background: linear-gradient(110deg,#111d39,#172044,#102e37) !important; }
@@ -70,6 +83,9 @@
       .lab-grid table { border-collapse:separate; border-spacing:5px; min-width:620px; width:100%; font-size:12px; font-variant-numeric:tabular-nums; }
       .lab-grid th { color:#b7c8df; padding:8px; text-align:center; }
       .lab-grid td { padding:12px 8px; text-align:center; border-radius:8px; white-space:nowrap; }
+      /* AR69: the spot-move column stays in view while the grid scrolls sideways on phones. */
+      .lab-grid tbody th, .lab-grid thead th:first-child { position:sticky; left:0; z-index:1; background:#0f172a; }
+      .lab-grid td.lab-now { outline:2px solid #e2e8f0; outline-offset:-2px; }
       .lab-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:14px 0; }
       .lab-summary>div { padding:14px; border:1px solid #354b6b; border-radius:12px; background:#0d172b; }
       .lab-summary small { display:block; color:#afc0d8; margin-bottom:6px; }
@@ -106,6 +122,17 @@
       /* AR17: Tailwind gray-500 text is about 3:1 on these dark panels (WCAG AA needs 4.5:1 for
          small text). Lift it to gray-400; hover:text-* classes still win on specificity. */
       body .text-gray-500 { color: #9ca3af; }
+      /* AR42: print / save as PDF. Keeps the dark colors (charts are drawn for them), drops controls
+         that do nothing on paper, and keeps each panel on one page where it fits. */
+      @media print {
+        @page { margin: 10mm; }
+        html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print, button, input[type="file"], nav[aria-label="Strategy quick view"], nav[aria-label="Recent tickers"], [role="dialog"] { display: none !important; }
+        .lab-panel, section, figure, .recharts-wrapper { break-inside: avoid; }
+        .min-h-screen { padding-bottom: 0 !important; }
+        .print-only { display: block !important; }
+      }
+      .print-only { display: none; }
     </style>
 
     <!--
@@ -169,7 +196,7 @@
       } from 'lucide-react';
       import {
         ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis,
-        CartesianGrid, Tooltip, ReferenceLine,
+        CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
       } from 'recharts';
       import { GoogleGenAI } from '@google/genai';
 
@@ -194,6 +221,30 @@
         JadeLizard: 'Jade Lizard',
         Straddle: 'Straddle',
         Strangle: 'Strangle',
+        Collar: 'Collar',
+        CashSecuredPut: 'Cash-Secured Put',
+        ButterflyCall: 'Butterfly (Call)',
+      };
+      // AR71: one line per template: the market view it expresses and its risk shape (general
+      // descriptions of the structure, not recommendations).
+      const TEMPLATE_INFO = {
+        'Long Call': 'Bullish. Pay a premium; loss limited to it, gain open-ended above the strike.',
+        'Long Put': 'Bearish. Pay a premium; loss limited to it, gains as price falls below the strike.',
+        'Covered Call (Buy-Write)': 'Neutral to mildly bullish. Shares plus a short call: income, upside capped.',
+        'Protective Put': 'Bullish with insurance. Shares plus a long put: downside limited below the strike.',
+        "Poor Man's Covered Call": 'Mildly bullish. Long deep call (longer expiry) instead of shares, short near call.',
+        'Calendar Spread (Call)': 'Neutral near the strike; gains from the short call decaying faster. Sensitive to IV.',
+        'Calendar Spread (Put)': 'Neutral near the strike; gains from the short put decaying faster. Sensitive to IV.',
+        'Vertical Spread (Debit)': 'Directional with defined risk: pay a debit, gain capped at the strike width.',
+        'Vertical Spread (Credit)': 'Directional with defined risk: collect a credit, keep it if price stays on side.',
+        'Iron Condor': 'Neutral, range-bound. Collect a credit; defined loss beyond either wing.',
+        'Iron Butterfly': 'Neutral, pinned near the strike. Larger credit than a condor, narrower profit zone.',
+        'Jade Lizard': 'Neutral to bullish. Short put plus short call spread; no upside risk if credit exceeds width.',
+        'Straddle': 'Expects a big move either way. Pay two premiums; loses if price stays near the strike.',
+        'Strangle': 'Expects a big move either way, cheaper than a straddle; needs a larger move.',
+        'Collar': 'Protect shares cheaply: long put paid for by a short call. Range of outcomes is capped.',
+        'Cash-Secured Put': 'Neutral to bullish. Collect a premium; may buy shares at the strike (cash set aside).',
+        'Butterfly (Call)': 'Neutral, pinned at the middle strike. Small debit; most profit near expiry at the body.',
       };
 
       /* ================================================================
@@ -219,7 +270,8 @@
         knownLimitations: [
           'Live quotes come from the Yahoo Finance chart endpoint and option chains from CBOE’s free delayed public feed — prices may be delayed up to 15 minutes',
           'Browser pages cannot call these endpoints directly (no CORS headers), so requests pass through free public relays (r.jina.ai, api.allorigins.win, api.codetabs.com). The relays see every ticker you load; treat relayed data as untrusted until verified against a broker or exchange site',
-          'SPY is fetched automatically when the page opens, before you do anything',
+          'SPY is fetched automatically when the page opens, before you do anything (not when the page is opened from a share link)',
+          'For offline use the page stores its own files and code libraries in this browser (never quotes, tickers or strategies); clear this site’s data to remove them',
           'Extracted LLM prices (optional feature) come from an unauthenticated web search — NOT a market data feed',
           'Generated Python code is NOT sandbox-executed; results may contain numerical errors',
           'Black-Scholes assumes European exercise, lognormal returns and constant volatility',
@@ -764,6 +816,15 @@
       };
       const safeStamp = (v) => parseExchangeTimestamp(v);
       // Shows the viewer's local time with its zone name, e.g. "Nov 21, 2026, 5:15:00 AM GMT+8".
+      // AR79: how old the quote is, for the header ("4 min old"); stale after 20 minutes. Null when
+      // there is no usable timestamp. A timestamp slightly in the future (clock skew) reads "just now".
+      const quoteAge = (stamp, now = Date.now()) => {
+        const t = parseExchangeTimestamp(stamp);
+        if (t == null || !Number.isFinite(now)) return null;
+        const mins = Math.max(0, Math.floor((now - t) / 60000));
+        const text = mins < 1 ? 'just now' : mins < 60 ? `${mins} min old` : mins < 48 * 60 ? `${Math.floor(mins / 60)} h old` : `${Math.floor(mins / 1440)} days old`;
+        return { text, stale: mins >= 20, mins };
+      };
       const formatStamp = (v) => {
         const t = parseExchangeTimestamp(v);
         return t == null ? null : new Date(t).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric',
@@ -1295,7 +1356,26 @@
       /* ================================================================
          UI COMPONENTS (StrategySummary, ChartViz, Greeks, Builder, Saved)
          ================================================================ */
-      const StrategySummary = ({ legs }) => {
+      // AR40: how far each breakeven is from spot, as a signed percentage ("-6.4%", "+6.5%").
+      const breakevenDistance = (breakeven, spot) => {
+        if (!(spot > 0) || !Number.isFinite(breakeven)) return null;
+        const pct = (breakeven / spot - 1) * 100;
+        return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`;
+      };
+      // AR86: cash at entry from the entry prices (100 shares per contract or stock lot), before
+      // costs. Negative = a net debit paid, positive = a net credit received.
+      const netEntry = legs => legs.reduce((sum, l) => sum + (l.action === ActionType.Buy ? -1 : 1) * l.price * 100 * l.contracts, 0);
+      const netEntryText = cash => Math.abs(cash) < 0.005 ? 'Even money at entry' : cash < 0 ? `Net debit ${formatCurrency(-cash)} paid at entry` : `Net credit ${formatCurrency(cash)} received at entry`;
+      // AR88: modeled round-trip costs (open + close), the same formula the P/L curve deducts.
+      const roundTripCosts = legs => legs.reduce((sum, l) => { const m = l.model || {};
+        return sum + 2 * l.contracts * ((l.type === OptionType.Stock ? (m.stockCommission || 0) * 100 : (m.commission || 0)) + (m.slippage || 0) * 100); }, 0);
+      // AR45: max profit as a percentage of the capital at risk (the max loss). Null when either side is
+      // unlimited or nothing is at risk.
+      const returnOnRisk = metrics => {
+        if (typeof metrics.maxProfit !== 'number' || typeof metrics.maxLoss !== 'number' || !(metrics.maxLoss < -0.005)) return null;
+        return { pct: metrics.maxProfit / -metrics.maxLoss * 100, atRisk: -metrics.maxLoss };
+      };
+      const StrategySummary = ({ legs, spot }) => {
         const metrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
         const getRiskReward = () => {
           if (typeof metrics.maxProfit === 'string' || typeof metrics.maxLoss === 'string') return 'N/A';
@@ -1304,7 +1384,7 @@
         };
         return (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            <p className="col-span-2 md:col-span-4 text-xs text-gray-400">{metrics.approximate ? 'First-expiry model estimates • later legs retain time value • extrema and breakevens are approximate' : 'Expiration payoff • 100 shares per stock lot / option contract'}</p>
+            <p className="col-span-2 md:col-span-4 text-xs text-gray-400"><span data-testid="net-entry" className="text-gray-200 font-semibold" title="Entry prices x 100 x quantity, before commissions and slippage">{netEntryText(netEntry(legs))}</span>{roundTripCosts(legs) > 0.005 && <span data-testid="round-trip-costs" title="Commissions and slippage for opening and closing every leg, as deducted on the chart"> · costs {formatCurrency(roundTripCosts(legs))} round trip</span>} · {metrics.approximate ? 'First-expiry model estimates • later legs retain time value • extrema and breakevens are approximate' : 'Expiration payoff • 100 shares per stock lot / option contract'}</p>
             <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
               <div className="flex items-center gap-2 text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
                 <TrendingUp size={14} className="text-tasty-accent" /> Max Profit
@@ -1328,12 +1408,14 @@
               <div className="text-lg font-mono font-bold text-white">
                 {metrics.breakevens.length > 0 ? metrics.breakevens.map((b) => formatCurrency(b)).join(', ') : 'None'}
               </div>
+              {spot > 0 && metrics.breakevens.length > 0 && <div className="text-xs text-gray-400 mt-1 font-mono" data-testid="breakeven-distance">{metrics.breakevens.map(b => breakevenDistance(b, spot)).join(' / ')} from spot</div>}
             </div>
             <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
               <div className="flex items-center gap-2 text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
                 <AlertCircle size={14} className="text-blue-400" /> Risk / Reward
               </div>
               <div className="text-xl font-mono font-bold text-white">{getRiskReward()}</div>
+              {returnOnRisk(metrics) && <div className="text-xs text-gray-400 mt-1" data-testid="return-on-risk">Max return {returnOnRisk(metrics).pct.toFixed(1)}% on {formatCurrency(returnOnRisk(metrics).atRisk)} at risk</div>}
             </div>
           </div>
         );
@@ -1352,7 +1434,9 @@
         // expiry (strict when present) let a loaded strategy be aged to today.
         const ts=value.timestamp;
         const timestamp=typeof ts==='number'&&Number.isFinite(ts)&&ts>0&&ts<=Date.now()+DAY_MS?ts:null;
-        return {name:typeof value.name==='string'?value.name.slice(0,100):'Imported strategy',symbol:value.symbol,timestamp,
+        // AR51: optional thesis note (plain text, control characters folded to spaces, at most 280 characters).
+        const note=typeof value.note==='string'?value.note.replace(/[\u0000-\u001f\u007f]+/g,' ').trim().slice(0,280):'';
+        return {...(note?{note}:{}),name:typeof value.name==='string'?value.name.slice(0,100):'Imported strategy',symbol:value.symbol,timestamp,
           underlyingPrice:number(value.underlyingPrice,.01,100000,'underlying price'),underlyingIv:number(value.underlyingIv,0,500,'IV'),model,
           legs:value.legs.map((l,i)=>{
             if(!l||!Object.values(OptionType).includes(l.type)||!Object.values(ActionType).includes(l.action))throw Error(`Invalid leg ${i+1}`);
@@ -1361,6 +1445,26 @@
               expiry:number(l.expiry,0,3650,'expiry'),expiryAt,iv:number(l.iv,0,500,'leg IV'),price:number(l.price,0,100000,'premium'),
               contracts:number(l.contracts,.01,100000,'quantity'),premiumSource:'Imported / unverified',quoteTimestamp:null};
           })};
+      };
+      // AR25: share link. The strategy travels in the URL fragment (#s=...), which browsers never send
+      // to the web server, and is validated exactly like an imported file when the link is opened.
+      const SHARE_PREFIX = '#s=';
+      const encodeShareHash = record => {
+        const compact = { v: 1, name: record.name, symbol: record.symbol, timestamp: record.timestamp, underlyingPrice: record.underlyingPrice,
+          underlyingIv: record.underlyingIv, model: record.model,
+          legs: record.legs.map(l => ({ type: l.type, action: l.action, strike: l.strike, expiry: l.expiry, expiryAt: l.expiryAt ?? null, iv: l.iv, price: l.price, contracts: l.contracts })) };
+        let bin = ''; new TextEncoder().encode(JSON.stringify(compact)).forEach(b => { bin += String.fromCharCode(b); });
+        return SHARE_PREFIX + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      };
+      const decodeShareHash = hash => {
+        if (typeof hash !== 'string' || !hash.startsWith(SHARE_PREFIX)) return null;
+        const body = hash.slice(SHARE_PREFIX.length);
+        if (!body || body.length > 20000 || !/^[A-Za-z0-9_-]+$/.test(body)) throw Error('Share link is damaged or too long');
+        let value;
+        try { const bin = atob(body.replace(/-/g, '+').replace(/_/g, '/')); value = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)))); }
+        catch { throw Error('Share link is damaged or too long'); }
+        const s = validateStrategyImport(value);
+        return { ...s, name: typeof value.name === 'string' ? value.name.slice(0, 100) : 'Shared strategy' };
       };
       // Declared here (not with the other constants) so the helper block is self-contained.
       const DAY_MS = 86400000;
@@ -1431,9 +1535,29 @@
         });
         return { valid, rejected, needsBackup: rejected > 0 };
       };
+      // AR76: restore a backup file (a JSON array of saved strategies). Each entry is validated like
+      // stored data; entries whose id is already saved are skipped, so restoring twice adds nothing.
+      const mergeBackup = (existing, raw) => {
+        const { valid, rejected } = parseStoredStrategies(raw);
+        const ids = new Set(existing.map(s => s.id));
+        const added = valid.filter(s => !ids.has(s.id));
+        return { list: [...existing, ...added], added: added.length, rejected, duplicates: valid.length - added.length };
+      };
       const comparisonRows = (a,b,spot,days,ivShift,model,absoluteIv=null) => [-.1,0,.1].map(move=>({move,price:spot*(1+move),
         a:a.reduce((sum,l)=>sum+calculateLegProfit({...l,model,iv:absoluteIv ?? l.iv},spot*(1+move),days,ivShift),0),
         b:b.reduce((sum,l)=>sum+calculateLegProfit({...l,model,iv:absoluteIv ?? l.iv},spot*(1+move),days,ivShift),0)}));
+      // AR41: A and B P/L across a price range under the same assumptions as the table, plus where B
+      // beats A. Colors validated with the dataviz palette script (dark surface): A #a855f7 dashed, B #10b981.
+      const COMPARE_COLORS = { a: '#a855f7', b: '#10b981' };
+      const comparisonCurve = (a, b, spot, days, ivShift, model, absoluteIv = null, range = 0.25, steps = 40) => {
+        if (!(spot > 0)) return [];
+        const value = (legs, price) => legs.reduce((sum, l) => sum + calculateLegProfit({ ...l, model, iv: absoluteIv ?? l.iv }, price, days, ivShift), 0);
+        return Array.from({ length: steps + 1 }, (_, i) => {
+          const price = spot * (1 - range + 2 * range * i / steps);
+          const va = value(a, price), vb = value(b, price);
+          return { price, a: va, b: vb, diff: vb - va };
+        });
+      };
       // L5: the common IV starts at the builder's current IV (not a fixed 20%), and can be switched
       // off so each leg keeps its own IV, matching what the payoff chart shows for B.
       const initialComparisonIv = currentIv => Number.isFinite(currentIv) && currentIv > 0 && currentIv <= 500 ? Math.round(currentIv * 10) / 10 : 20;
@@ -1458,8 +1582,37 @@
           {snapshot && !compatible && <p className="text-amber-300 mt-3">A uses {snapshot.symbol}; capture a strategy for {symbol} to compare.</p>}
           {compatible && spotDriftNote(snapshot.spot, spot) && <p role="status" className="text-amber-300 text-sm mt-3">{spotDriftNote(snapshot.spot, spot)}</p>}
           {compatible && <><div className="flex flex-wrap gap-4 my-4 text-sm"><label>Days passed <NumberField aria-label="Comparison days" invalidHint={`Enter 0 to ${horizon}`} value={effectiveDays} onCommit={v=>{const n=Number(v);if(n<0||n>horizon)return false;setDays(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label><label className="flex items-center gap-2"><input type="checkbox" checked={ownIv} onChange={e=>setOwnIv(e.target.checked)}/>Use each leg's own IV</label>{!ownIv && <label>Common option IV % <NumberField aria-label="Comparison common IV" invalidHint="Enter 0 to 500" value={absoluteIv} onCommit={v=>{const n=Number(v);if(n<0||n>500)return false;setAbsoluteIv(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label>}<label>IV shift (points) <NumberField aria-label="Comparison IV shift" invalidHint="Enter -50 to 50" value={shift} onCommit={v=>{const n=Number(v);if(n<-50||n>50)return false;setShift(n);}} className="w-20 bg-gray-900 rounded p-2 border border-transparent"/></label></div>
+          <ComparisonChart points={comparisonCurve(snapshot.legs, legs, spot, effectiveDays, shift, model, ownIv ? null : absoluteIv, Math.max(chartRangePercent(snapshot.legs, spot), chartRangePercent(legs, spot)))} spot={spot} />
           <div className="lab-grid"><table><thead><tr><th>Spot move</th><th>A · captured</th><th>B · builder</th><th>B minus A</th></tr></thead><tbody>{rows.map(r=><tr key={r.move}><th>{r.move>0?'+':''}{r.move*100}%</th>{[r.a,r.b,r.b-r.a].map((v,i)=><td key={i} style={{background:v>=0?'#164e48':'#53283d',color:v>=0?'#baf9e8':'#ffd4dd'}}>{signedCurrency(v)}</td>)}</tr>)}</tbody></table></div></>}
         </section>;
+      };
+      const ComparisonChart = ({ points, spot }) => {
+        if (points.length < 2) return null;
+        const vals = points.flatMap(p => [p.a, p.b]);
+        const ticks = niceTicks(Math.min(...vals), Math.max(...vals), 6);
+        const better = points.filter(p => p.diff > 0.005).length, worse = points.filter(p => p.diff < -0.005).length;
+        return <figure className="my-4" aria-label="A and B P/L across prices">
+          <div className="flex flex-wrap gap-4 text-xs text-gray-300 mb-2" aria-hidden="true">
+            <span className="flex items-center gap-2"><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke={COMPARE_COLORS.a} strokeWidth="2" strokeDasharray="5 3" /></svg>A · captured</span>
+            <span className="flex items-center gap-2"><svg width="22" height="4"><line x1="0" y1="2" x2="22" y2="2" stroke={COMPARE_COLORS.b} strokeWidth="2" /></svg>B · builder</span>
+          </div>
+          <div className="h-56">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
+              <ComposedChart data={points} margin={{ top: 18, right: 12, left: 4, bottom: 0 }}>
+                <CartesianGrid stroke="#2a2a2a" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="price" type="number" domain={['dataMin', 'dataMax']} stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} tickFormatter={axisCurrency} />
+                <YAxis stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} width={56} tickFormatter={v => axisCurrency(v, Math.max(...ticks.map(Math.abs)))} />
+                <ReferenceLine y={0} stroke="#555" />
+                <ReferenceLine x={spot} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#9ca3af', fontSize: 10 }} />
+                <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }} cursor={{ stroke: '#888', strokeDasharray: '3 3' }}
+                  labelFormatter={v => `Price: ${formatCurrency(Number(v))}`} formatter={(v, name) => [signedCurrency(v), name === 'a' ? 'A · captured' : 'B · builder']} />
+                <Line type="monotone" dataKey="a" stroke={COMPARE_COLORS.a} strokeWidth={2} strokeDasharray="6 4" dot={false} isAnimationActive={false} />
+                <Line type="monotone" dataKey="b" stroke={COMPARE_COLORS.b} strokeWidth={2} dot={false} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <figcaption className="text-xs text-gray-400 mt-1">B is ahead of A at {better} of {points.length} sampled prices and behind at {worse}.</figcaption>
+        </figure>;
       };
       const LEG_COLORS = ['#67e8f9','#c4b5fd','#f9a8d4','#fdba74','#a3e635','#93c5fd'];
       // Y-axis ticks on a 1/2/2.5/5 x 10^n step that always include $0, so the axis reads in
@@ -1496,11 +1649,14 @@
           return row;
         });
       };
-      const buildScenarioMatrix = (legs, spot) => {
+      // AR49: Scenario Lab move ranges. Standard is the original grid; Narrow suits short-dated trades,
+      // Wide suits volatile underlyings.
+      const SCENARIO_RANGES = { narrow: [-.05,-.03,-.01,0,.01,.03,.05], standard: [-.2,-.1,-.05,0,.05,.1,.2], wide: [-.4,-.25,-.1,0,.1,.25,.4] };
+      const buildScenarioMatrix = (legs, spot, moves = SCENARIO_RANGES.standard) => {
         const options = legs.filter(l => l.type !== OptionType.Stock);
         const horizon = options.length ? Math.min(...options.map(l => l.expiry)) : 0;
         const days = [...new Set([0, Math.round(horizon/4), Math.round(horizon/2), horizon])];
-        return { horizon, days, rows: [-.2,-.1,-.05,0,.05,.1,.2].map(move => ({
+        return { horizon, days, rows: moves.map(move => ({
           move, spot:spot*(1+move), values:days.map(day => legs.reduce((sum,l) => sum+calculateLegProfit(l,spot*(1+move),day,0),0))
         })) };
       };
@@ -1569,8 +1725,83 @@
         const r = Math.max(strikeReach * 1.6, twoSigma) + 0.04;
         return Math.min(0.5, Math.max(0.1, Math.round(r * 100) / 100));
       };
-      const buildColorChartData = (legs, spot, days, ivShift) => {
-        const raw = generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot));
+      // AR26: one-standard-deviation expected move to the first option expiry, from the nearest legs' IV
+      // and the days left after the time slider. About 68% of outcomes fall inside under the model.
+      const expectedMoveRange = (legs, spot, daysElapsed = 0, ivShift = 0) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return null;
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const near = options.filter(l => l.expiry === horizon);
+        const sigma = (near.reduce((sum, l) => sum + l.iv, 0) / near.length + ivShift) / 100;
+        const daysLeft = horizon - daysElapsed;
+        if (!(daysLeft > 0) || !(sigma > 0)) return null;
+        const move = spot * sigma * Math.sqrt(daysLeft / 365);
+        const lo = Math.max(0.01, spot - move), hi = spot + move;
+        const pl = x => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, horizon, 0), 0);
+        return { move, lo, hi, daysLeft, sigma, plLo: pl(lo), plHi: pl(hi) };
+      };
+      // AR57: exit-plan prices. Where the simulated (amber) curve crosses a P/L level, nearest to spot on
+      // each side, by linear interpolation between chart points.
+      const levelCrossings = (points, spot, level, key = 'currentPL') => {
+        const xs = [];
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1][key] - level, b = points[i][key] - level;
+          if (!Number.isFinite(a) || !Number.isFinite(b) || a === b || a * b > 0) continue;
+          xs.push(points[i - 1].price + (points[i].price - points[i - 1].price) * (a / (a - b)));
+        }
+        const below = xs.filter(x => x < spot), above = xs.filter(x => x >= spot);
+        return { below: below.length ? Math.max(...below) : null, above: above.length ? Math.min(...above) : null };
+      };
+      const exitPlanText = (points, spot, metrics, days, share = 0.5) => {
+        const where = c => (c.below != null && c.above != null ? `at ${formatCurrency(c.below)} or ${formatCurrency(c.above)}`
+          : c.below != null ? `at ${formatCurrency(c.below)}` : c.above != null ? `at ${formatCurrency(c.above)}` : 'not reached at any charted price on this curve');
+        const pct = Math.round(share * 100), out = [];
+        if (typeof metrics.maxProfit === 'number' && metrics.maxProfit > 0) out.push(`+${formatCurrency(metrics.maxProfit * share)} (${pct}% of max profit) ${where(levelCrossings(points, spot, metrics.maxProfit * share))}`);
+        if (typeof metrics.maxLoss === 'number' && metrics.maxLoss < 0) out.push(`${formatCurrency(metrics.maxLoss * share)} (${pct}% of max loss) ${where(levelCrossings(points, spot, metrics.maxLoss * share))}`);
+        return out.length ? `Exit plan on the T+${days} curve: ${out.join('; ')}.` : null;
+      };
+      // AR65: breakevens of the modeled total P/L on a few days (today, halfway, first expiry):
+      // sign changes on a 400-step grid over the chart range, refined by bisection.
+      const breakevensOverTime = (legs, spot, range, plAt = (x, d) => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, d, 0), 0)) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return [];
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const days = [...new Set([0, Math.round(horizon / 2), horizon])];
+        const lo = spot * (1 - range), hi = spot * (1 + range), n = 400;
+        return days.map(d => {
+          const f = x => plAt(x, d), out = [];
+          let px = lo, py = f(lo);
+          for (let i = 1; i <= n; i++) {
+            const x = lo + (hi - lo) * i / n, y = f(x);
+            if (py === 0) out.push(px);
+            else if (py * y < 0) { let a = px, b = x; for (let k = 0; k < 50; k++) { const m = (a + b) / 2; if (f(a) * f(m) <= 0) b = m; else a = m; } out.push((a + b) / 2); }
+            px = x; py = y;
+          }
+          return { day: d, breakevens: out.map(v => Math.round(v * 100) / 100) };
+        });
+      };
+      // AR84: a text alternative for the payoff chart (screen readers): the key figures it draws.
+      const chartAltText = (metrics, spot, days, ivShift) => {
+        const money = v => (v === 'Unlimited' ? 'unlimited' : formatCurrency(v));
+        const be = metrics.breakevens.length ? `breakevens ${metrics.breakevens.map(formatCurrency).join(' and ')}` : 'no breakeven';
+        return `Payoff chart. At first expiry: max profit ${money(metrics.maxProfit)}, max loss ${money(metrics.maxLoss)}, ${be}. Spot ${formatCurrency(spot)}. Dashed curve: modeled P/L ${days} day${days === 1 ? '' : 's'} from now, IV ${ivShift >= 0 ? '+' : ''}${ivShift} points.`;
+      };
+      // AR82: the calendar date the days slider points at ("Dec 14"), so T+N reads as a date.
+      const simDateLabel = (days, now = Date.now(), { locale, timeZone } = {}) =>
+        new Date(now + days * 86400000).toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone });
+      // AR81: P/L as a percent of capital at risk (the modeled max loss). Null when the loss is
+      // unlimited or zero, so the chart stays in dollars.
+      const riskBase = metrics => (typeof metrics.maxLoss === 'number' && metrics.maxLoss < 0 ? -metrics.maxLoss : null);
+      const pctOfRisk = (value, base) => `${value > 0 ? '+' : ''}${(Math.round(value / base * 1000) / 10).toFixed(Math.abs(value / base) < 0.1 ? 1 : 0)}%`;
+      // AR62: the stock position with the same delta today (shares = position delta), as a straight P/L
+      // line through spot, to show where the options gain or lose against plain shares.
+      const withStockLine = (points, spot, delta) => points.map(p => ({ ...p, stockPL: Math.round(delta * (p.price - spot) * 100) / 100 }));
+      // AR50: chart zoom presets. 'auto' keeps the AR11 strategy-sized range; the others fix the
+      // price axis to a share of spot so two strategies can be read at the same scale.
+      const CHART_ZOOMS = [['auto', 'Auto'], [0.1, '±10%'], [0.25, '±25%'], [0.5, '±50%']];
+      const zoomRange = (zoom, legs, spot) => (zoom === 'auto' ? chartRangePercent(legs, spot) : Math.min(0.9, Math.max(0.02, Number(zoom) || 0.25)));
+      const buildColorChartData = (legs, spot, days, ivShift, zoom = 'auto') => {
+        const raw = generatePayoffData(legs,spot,days,ivShift,zoomRange(zoom,legs,spot));
         const options = legs.filter(l=>l.type!==OptionType.Stock);
         const horizon = options.length ? Math.min(...options.map(l=>l.expiry)) : 0;
         const points = [];
@@ -1588,8 +1819,41 @@
         return points.map(row=>({...row,profitFill:Math.max(0,row.expiryPL),lossFill:Math.min(0,row.expiryPL),
           ...Object.fromEntries(legs.map((leg,i)=>[`leg${i}`,calculateLegProfit(leg,row.price,days,ivShift)]))}));
       };
+      // AR28: P/L at one target price, day and IV shift, each leg's part of it, and the return on the
+      // strategy's maximum loss (null when the loss is unlimited or there is no risk).
+      const whatIf = (legs, price, days, ivShift = 0) => {
+        if (!legs.length || !(price > 0) || !(days >= 0) || !Number.isFinite(ivShift)) return null;
+        const perLeg = legs.map(l => calculateLegProfit(l, price, days, ivShift));
+        const pl = perLeg.reduce((a, b) => a + b, 0);
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        const horizon = options.length ? Math.min(...options.map(l => l.expiry)) : Infinity;
+        const { maxLoss } = calculateStrategyMetrics(legs);
+        const risk = typeof maxLoss === 'number' && maxLoss < -0.005 ? -maxLoss : null;
+        return { pl, perLeg, returnOnRisk: risk ? pl / risk : null, pastExpiry: days > horizon };
+      };
+      // AR37: one-tap what-if presets: the expected-move edges and spot at first expiry, and an
+      // earnings-style IV crush tomorrow. Prices rounded to cents.
+      const whatIfPresets = (legs, spot) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return [];
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const em = expectedMoveRange(legs, spot);
+        const cents = v => Math.round(v * 100) / 100;
+        const out = [];
+        if (em) out.push({ label: '−1σ at expiry', price: cents(em.lo), days: Math.ceil(horizon), iv: 0 });
+        out.push({ label: 'Spot at expiry', price: cents(spot), days: Math.ceil(horizon), iv: 0 });
+        if (em) out.push({ label: '+1σ at expiry', price: cents(em.hi), days: Math.ceil(horizon), iv: 0 });
+        if (horizon > 1) out.push({ label: 'IV −10 tomorrow', price: cents(spot), days: 1, iv: -10 });
+        return out;
+      };
+      const legLabel = l => `${l.action} ${l.contracts} ${l.type}${l.type !== OptionType.Stock ? ` ${l.strike} · ${l.expiry}d` : ''}`;
       const ScenarioLab = ({legs, stockPrice, meta = {}}) => {
-        const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice), [legs, stockPrice]);
+        const [range, setRange] = useState('standard');
+        // AR85: grid cells in dollars or as a percent of the modeled max loss (as the payoff chart).
+        const [cellPct, setCellPct] = useState(false);
+        const gridBase = useMemo(() => riskBase(calculateStrategyMetrics(legs)), [legs]);
+        const showCellPct = cellPct && gridBase != null;
+        const matrix = useMemo(() => buildScenarioMatrix(legs, stockPrice, SCENARIO_RANGES[range]), [legs, stockPrice, range]);
         const cost = legs.reduce((sum,l) => sum+l.price*l.contracts*100*(l.action===ActionType.Buy?1:-1),0);
         const now = legs.reduce((sum,l) => sum+calculateLegProfit(l,stockPrice,0,0),0);
         const intensity = Math.max(1,...matrix.rows.flatMap(r=>r.values.map(Math.abs)));
@@ -1601,7 +1865,15 @@
         };
         return <section className="lab-panel" aria-label="Scenario analysis">
           <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="lab-kicker">Explore the trade</p><h2 className="text-xl font-bold mt-1">Scenario Lab</h2></div>
-          <button disabled={!legs.length} onClick={exportCSV} className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm disabled:opacity-40">Export CSV</button></div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" aria-pressed={showCellPct} disabled={gridBase == null} onClick={() => setCellPct(p => !p)} title={gridBase == null ? 'Max loss is unlimited' : 'Show cells as a percent of the modeled max loss'}
+              className="tap-28 px-2.5 py-1.5 rounded-lg border border-gray-600 bg-gray-800 text-xs text-gray-300 disabled:opacity-40">{showCellPct ? '% of risk' : '$'}</button>
+            <div role="group" aria-label="Spot move range" className="flex rounded-lg border border-gray-600 overflow-hidden text-xs">
+              {[['narrow','±5%'],['standard','±20%'],['wide','±40%']].map(([k,label]) => <button key={k} type="button" aria-pressed={range === k} onClick={() => setRange(k)}
+                className={`tap-28 px-2.5 py-1.5 ${range === k ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`}>{label}</button>)}
+            </div>
+            <button disabled={!legs.length} onClick={exportCSV} className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm disabled:opacity-40">Export CSV</button>
+          </div></div>
           <div className="lab-summary">
             <div><small>Net entry {cost>=0?'debit':'credit'}</small><strong style={{color:'#c4b5fd'}}>{formatCurrency(Math.abs(cost))}</strong></div>
             <div><small>Modeled P/L now at spot</small><strong style={{color:now>=0?'#5eead4':'#fda4af'}}>{signedCurrency(now)}</strong></div>
@@ -1609,26 +1881,155 @@
           </div>
           <p className="text-xs text-gray-400 leading-relaxed">Modeled P/L in USD • unchanged IV • uses the shared pricing and round-trip cost assumptions below. Later-expiring options retain modeled time value. Stock quantities use 100-share lots.</p>
           {!legs.length ? <p className="py-6 text-gray-400">Add a leg to explore scenarios.</p> : <div className="lab-grid" tabIndex={0} role="region" aria-label="Scrollable scenario table"><table><caption className="text-left text-xs text-gray-400 pb-2">Price × time • teal + profit / rose − loss • stronger color means larger magnitude</caption><thead><tr><th scope="col">Spot move</th><th scope="col">Price</th>{matrix.days.map(d=><th scope="col" key={d}>T+{d} days</th>)}</tr></thead>
-          <tbody>{matrix.rows.map(r=><tr key={r.move}><th scope="row">{r.move>0?'+':''}{(r.move*100).toFixed(0)}%</th><td style={{background:'#0c172a',color:'#bfdbfe'}}>{formatCurrency(r.spot)}</td>{r.values.map((v,i)=><td key={i} style={{background:Math.abs(v)<.005?'#1e293b':`rgba(${v>=0?'20,184,166':'244,63,94'},${.12+.42*Math.abs(v)/intensity})`,color:v>=0?'#baf9e8':'#ffd4dd'}}>{signedCurrency(v)}</td>)}</tr>)}</tbody></table></div>}
+          <tbody>{matrix.rows.map(r=><tr key={r.move}><th scope="row">{r.move>0?'+':''}{(r.move*100).toFixed(0)}%</th><td style={{background:'#0c172a',color:'#bfdbfe'}}>{formatCurrency(r.spot)}</td>{r.values.map((v,i)=><td key={i} className={r.move===0&&i===0?'lab-now':undefined} title={r.move===0&&i===0?'Now: today at the current spot':undefined} style={{background:Math.abs(v)<.005?'#1e293b':`rgba(${v>=0?'20,184,166':'244,63,94'},${.12+.42*Math.abs(v)/intensity})`,color:v>=0?'#baf9e8':'#ffd4dd'}}>{showCellPct ? pctOfRisk(v, gridBase) : signedCurrency(v)}</td>)}</tr>)}</tbody></table></div>}
+          {legs.length > 0 && <WhatIfPanel legs={legs} stockPrice={stockPrice} />}
+        </section>;
+      };
+
+      const WhatIfPanel = ({ legs, stockPrice }) => {
+        const [price, setPrice] = useState(null), [days, setDays] = useState(0), [ivs, setIvs] = useState(0);
+        const target = price ?? stockPrice;
+        const r = whatIf(legs, target, days, ivs);
+        const field = 'block w-full mt-1 p-2 rounded bg-gray-900 border border-gray-600 font-mono';
+        const num = (set, ok) => raw => { const v = Number(raw); if (!ok(v)) return false; set(v); };
+        return <div className="mt-4 rounded-lg border border-gray-700 p-3" aria-label="What-if calculator" role="group">
+          <p className="lab-kicker">What if</p>
+          <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="What-if presets">
+            {whatIfPresets(legs, stockPrice).map(p => <button key={p.label} type="button" onClick={() => { setPrice(p.price); setDays(p.days); setIvs(p.iv); }}
+              className="tap-28 px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-600 text-xs text-gray-100">{p.label}</button>)}
+          </div>
+          <div className="grid grid-cols-3 gap-2 mt-2 text-xs text-gray-300">
+            <label>Price<NumberField aria-label="What-if price" invalidHint="Enter a price above 0" value={Number(target.toFixed(2))} onCommit={num(setPrice, v => v > 0 && v < 1e6)} className={field} /></label>
+            <label>Days from now<NumberField aria-label="What-if days from now" inputMode="numeric" invalidHint="Enter whole days, 0 to 3650" value={days} onCommit={num(setDays, v => Number.isInteger(v) && v >= 0 && v <= 3650)} className={field} /><span data-testid="whatif-date" className="block text-[10px] text-gray-400 mt-0.5">{simDateLabel(days)}</span></label>
+            <label>IV change (pts)<NumberField aria-label="What-if IV change in points" invalidHint="Enter -100 to 300" value={ivs} onCommit={num(setIvs, v => v >= -100 && v <= 300)} className={field} /></label>
+          </div>
+          {!r ? null : <div className="mt-3" aria-live="polite">
+            <p className="text-sm"><span className="text-gray-400">Modeled P/L </span><strong style={{color: r.pl >= 0 ? '#5eead4' : '#fda4af'}}>{signedCurrency(r.pl)}</strong>
+              {r.returnOnRisk !== null && <span className="text-gray-400"> · {(r.returnOnRisk * 100).toFixed(1)}% of max risk</span>}</p>
+            {r.pastExpiry && <p className="text-xs text-amber-300 mt-1">Past the first expiry: expired legs are valued at intrinsic value.</p>}
+            <ul className="mt-2 space-y-0.5 text-xs font-mono">{legs.map((l, i) => <li key={l.id ?? i} className="flex justify-between gap-2"><span className="text-gray-400 truncate">{legLabel(l)}</span><span>{signedCurrency(r.perLeg[i])}</span></li>)}</ul>
+          </div>}
+        </div>;
+      };
+
+      // AR39: chart drag -> time / IV. Mouse: right = later, up = higher IV. Touch: only a sideways
+      // swipe changes time (IV stays), so vertical swipes keep scrolling the page.
+      const dragToScenario = (start, dx, dy, { fullScreen = false, maxExpiry = 30, touch = false } = {}) => {
+        const ppd = fullScreen ? 25 : touch ? 8 : 15, ppi = fullScreen ? 15 : 10;
+        return {
+          days: Math.max(0, Math.min(start.startDays + Math.round(dx / ppd), maxExpiry)),
+          iv: touch ? start.startIv : Math.max(-50, Math.min(start.startIv + Math.round(dy / ppi), 50)),
+        };
+      };
+      // AR32: chart image export. Wraps the chart's own SVG with a solid background and a caption so the
+      // PNG reads on its own (light or dark viewers); the caption is XML-escaped.
+      const xmlEscape = t => String(t).replace(/[<>&"']/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]));
+      const prepareChartSvg = (svgMarkup, width, height, caption, background = '#0b1220') => {
+        // The chart's own size attributes are replaced, not duplicated: a repeated attribute is invalid XML.
+        const inner = svgMarkup.replace(/^<svg\b([^>]*)>/, (_, attrs) => `<svg x="0" y="36" width="${width}" height="${height}"${attrs.replace(/\s(?:width|height|x|y)="[^"]*"/g, '')}>`);
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height + 48}" viewBox="0 0 ${width} ${height + 48}" font-family="Inter, Arial, sans-serif">`
+          + `<rect width="100%" height="100%" fill="${background}"/>`
+          + `<text x="16" y="24" fill="#e5e7eb" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600">${xmlEscape(caption)}</text>`
+          + inner + '</svg>';
+      };
+      const exportChartPng = async (svgEl, caption, fileName) => {
+        const { width, height } = svgEl.getBoundingClientRect();
+        const markup = prepareChartSvg(new XMLSerializer().serializeToString(svgEl), Math.round(width), Math.round(height), caption);
+        const img = new Image();
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(markup);
+        await img.decode();
+        const canvas = document.createElement('canvas'), scale = 2;
+        canvas.width = img.width * scale; canvas.height = img.height * scale;
+        const g = canvas.getContext('2d'); g.scale(scale, scale); g.drawImage(img, 0, 0);
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        const file = new File([blob], fileName, { type: 'image/png' });
+        if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+          try { await navigator.share({ files: [file], title: caption }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
+        }
+        const url = URL.createObjectURL(blob), link = document.createElement('a');
+        link.href = url; link.download = fileName; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return 'downloaded';
+      };
+      // AR30: modeled P/L if the underlying stays at today's spot, from today to the first option expiry
+      // (time decay alone; IV unchanged). Null when there is no option leg.
+      const timeDecayCurve = (legs, spot) => {
+        const options = legs.filter(l => l.type !== OptionType.Stock);
+        if (!options.length || !(spot > 0)) return null;
+        const horizon = Math.min(...options.map(l => l.expiry));
+        const pl = d => legs.reduce((sum, l) => sum + calculateLegProfit(l, spot, d, 0), 0);
+        const steps = Math.max(1, Math.min(60, Math.ceil(horizon)));
+        const points = Array.from({ length: steps + 1 }, (_, i) => { const day = horizon * i / steps; return { day: Math.round(day * 100) / 100, pl: pl(day) }; });
+        return { horizon, points, today: points[0].pl, atExpiry: points[points.length - 1].pl, firstDay: horizon >= 1 ? pl(1) - pl(0) : null };
+      };
+      // AR35: first day the modeled P/L at unchanged spot reaches a share of max profit (credit-trade
+      // management rule, e.g. 50%). Null when max profit is unlimited/zero or the target is never reached.
+      const profitTargetDay = (curve, maxProfit, share = 0.5) => {
+        if (!curve || typeof maxProfit !== 'number' || !(maxProfit > 0.005)) return null;
+        const goal = maxProfit * share;
+        const i = curve.points.findIndex(p => p.pl >= goal - 1e-9);
+        if (i < 0) return null;
+        if (i === 0) return { day: 0, goal };
+        const a = curve.points[i - 1], b = curve.points[i];
+        return { day: a.day + (goal - a.pl) / (b.pl - a.pl) * (b.day - a.day), goal };
+      };
+      const TimeDecayChart = ({ legs, stockPrice }) => {
+        const c = useMemo(() => timeDecayCurve(legs, stockPrice), [legs, stockPrice]);
+        const target = useMemo(() => profitTargetDay(c, calculateStrategyMetrics(legs).maxProfit), [c, legs]);
+        if (!c || c.horizon <= 0) return null;
+        const ticks = niceTicks(Math.min(0, ...c.points.map(p => p.pl)), Math.max(0, ...c.points.map(p => p.pl)), 5);
+        return <section className="lab-panel" aria-label="Time decay at current spot">
+          <p className="lab-kicker">Time decay</p>
+          <h2 className="text-lg font-bold mt-1">P/L if {formatCurrency(stockPrice)} holds until first expiry</h2>
+          <div className="grid grid-cols-3 gap-2 mt-3 text-xs">
+            <div><span className="text-gray-400 block">Today</span><strong className="font-mono text-sm">{signedCurrency(c.today)}</strong></div>
+            <div><span className="text-gray-400 block">Next day</span><strong className="font-mono text-sm">{c.firstDay === null ? '—' : signedCurrency(c.firstDay)}</strong></div>
+            <div><span className="text-gray-400 block">At expiry ({c.horizon}d)</span><strong className="font-mono text-sm">{signedCurrency(c.atExpiry)}</strong></div>
+          </div>
+          <div className="h-44 mt-3">
+            <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 176 }}>
+              <ComposedChart data={c.points} margin={{ top: 6, right: 12, left: 4, bottom: 0 }}>
+                <CartesianGrid stroke="#2a2a2a" strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="day" type="number" domain={[0, c.horizon]} stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} tickFormatter={d => `T+${Math.round(d)}`} />
+                <YAxis stroke="#666" tick={{ fontSize: 10, fill: '#9ca3af' }} ticks={ticks} domain={[ticks[0], ticks[ticks.length - 1]]} width={56} tickFormatter={v => axisCurrency(v, Math.max(...ticks.map(Math.abs)))} />
+                <ReferenceLine y={0} stroke="#555" />
+                {target && <ReferenceLine x={target.day} stroke="#fcd34d" strokeDasharray="3 4" label={{ value: '50% target', fill: '#fcd34d', fontSize: 10, position: 'insideTopLeft' }} />}
+                <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }} cursor={{ stroke: '#888', strokeDasharray: '3 3' }}
+                  formatter={v => [signedCurrency(v), 'P/L at spot']} labelFormatter={d => `Day ${Number(d).toFixed(1)} of ${c.horizon}`} />
+                <Line type="monotone" dataKey="pl" stroke="#00d09c" strokeWidth={2} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="text-xs text-gray-300 mt-2" data-testid="profit-target">{target
+            ? `50% of max profit (${formatCurrency(target.goal)}) is reached around day ${Math.ceil(target.day)} of ${c.horizon} if spot and IV hold.`
+            : 'A 50% of max profit target is not reached before first expiry at this spot (or max profit is unlimited).'}</p>
+          <p className="text-xs text-gray-400 mt-1">Underlying unchanged, IV unchanged, shared costs included. Later-expiring legs keep their modeled time value.</p>
         </section>;
       };
 
       const ChartViz = ({ legs, stockPrice }) => {
         const chartMetrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
         const [showLegs, setShowLegs] = useState(false);
+        const [showStock, setShowStock] = useState(false);
         const [simulatedDays, setSimulatedDays] = useState(0);
         const [ivAdjustment, setIvAdjustment] = useState(0);
         const [isDragging, setIsDragging] = useState(false);
         const [isFullScreen, setIsFullScreen] = useState(false);
         const dragStartRef = useRef(null);
 
-        const data = useMemo(() => buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment),
-          [legs, stockPrice, simulatedDays, ivAdjustment]);
+        const [zoom, setZoom] = useState('auto');
+        const exitMetrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
+        const [pctMode, setPctMode] = useState(false);
+        const base = riskBase(exitMetrics), showPct = pctMode && base != null;
+        const data = useMemo(() => buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom),
+          [legs, stockPrice, simulatedDays, ivAdjustment, zoom]);
 
         const maxExpiry = useMemo(() => (legs.length === 0 ? 30 : Math.max(...legs.map((l) => l.expiry))), [legs]);
+        const expMove = useMemo(() => expectedMoveRange(legs, stockPrice, simulatedDays, ivAdjustment), [legs, stockPrice, simulatedDays, ivAdjustment]);
 
         useEffect(() => { setSimulatedDays(d => Math.min(d, maxExpiry)); }, [maxExpiry]);
-        const legValues = showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : [];
+        const stockDelta = useMemo(() => getStrategyGreeks(legs, stockPrice).delta, [legs, stockPrice]);
+        const plotData = useMemo(() => (showStock ? withStockLine(data, stockPrice, stockDelta) : data), [showStock, data, stockPrice, stockDelta]);
+        const legValues = [...(showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : []), ...(showStock ? plotData.map(d => d.stockPL) : [])];
         const minPL = Math.min(0,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
         const maxPL = Math.max(1,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
         const yTicks = niceTicks(minPL, maxPL);
@@ -1646,6 +2047,13 @@
 
         const handleDayChange = (delta) => setSimulatedDays((p) => Math.max(0, Math.min(p + delta, maxExpiry)));
         const handleIvChange = (delta) => setIvAdjustment((p) => Math.max(-50, Math.min(p + delta, 50)));
+        // AR78: one action puts the chart back to its starting view.
+        const resetView = () => { setSimulatedDays(0); setIvAdjustment(0); setZoom('auto'); setShowStock(false); setShowLegs(false); };
+        const chartKeysRef = useRef(null); chartKeysRef.current = { handleDayChange, handleIvChange, resetView, togglePct: () => { if (base != null) setPctMode(m => !m); } };
+        useEffect(() => {
+          const onKey = e => { const a = chartKeyFor(e); if (!a) return; e.preventDefault(); if (a.reset) chartKeysRef.current.resetView(); else if (a.pct) chartKeysRef.current.togglePct(); else if (a.days) chartKeysRef.current.handleDayChange(a.days); else chartKeysRef.current.handleIvChange(a.iv); };
+          window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
+        }, []);
 
         const handleMouseDown = (e) => {
           if ((e.target).closest('button') || (e.target).closest('input')) return;
@@ -1655,16 +2063,26 @@
         };
         const handleMouseMove = (e) => {
           if (!isDragging || !dragStartRef.current) return;
-          const dx = e.clientX - dragStartRef.current.x;
-          const dy = dragStartRef.current.y - e.clientY;
-          const PPD = isFullScreen ? 25 : 15;
-          const PPI = isFullScreen ? 15 : 10;
-          const nd = Math.max(0, Math.min(dragStartRef.current.startDays + Math.round(dx / PPD), maxExpiry));
-          const ni = Math.max(-50, Math.min(dragStartRef.current.startIv + Math.round(dy / PPI), 50));
+          const { days: nd, iv: ni } = dragToScenario(dragStartRef.current, e.clientX - dragStartRef.current.x, dragStartRef.current.y - e.clientY, { fullScreen: isFullScreen, maxExpiry });
           if (nd !== simulatedDays) setSimulatedDays(nd);
           if (ni !== ivAdjustment) setIvAdjustment(ni);
         };
         const handleMouseUp = () => { setIsDragging(false); dragStartRef.current = null; };
+        const touchRef = useRef(null);
+        const handleTouchStart = e => {
+          if (e.touches.length !== 1 || e.target.closest('button') || e.target.closest('input')) { touchRef.current = null; return; }
+          const t = e.touches[0];
+          touchRef.current = { x: t.clientX, y: t.clientY, startDays: simulatedDays, startIv: ivAdjustment, axis: null };
+        };
+        const handleTouchMove = e => {
+          const st = touchRef.current; if (!st || e.touches.length !== 1) return;
+          const t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+          if (!st.axis) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; st.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+          if (st.axis !== 'x') return;
+          const { days } = dragToScenario(st, dx, 0, { fullScreen: isFullScreen, maxExpiry, touch: true });
+          if (days !== simulatedDays) setSimulatedDays(days);
+        };
+        const handleTouchEnd = () => { touchRef.current = null; };
 
         useEffect(() => {
           const onEsc = (e) => { if (e.key === 'Escape') setIsFullScreen(false); };
@@ -1681,11 +2099,25 @@
                   Payoff Diagram (P/L)
                   {isFullScreen && <span className="text-tasty-accent ml-2 text-xs font-bold">[100% FOCUS]</span>}
                 </h3>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+                  <button type="button" aria-pressed={showPct} disabled={base == null} onClick={() => setPctMode(m => !m)} title={base == null ? 'Max loss is unlimited, so there is no capital at risk to divide by' : 'Show P/L as a percent of the modeled max loss'}
+                    className="tap-28 px-2 py-1 rounded border border-gray-700 bg-gray-800 text-[11px] text-gray-300 hover:text-white disabled:opacity-40">{showPct ? '% of risk' : '$ P/L'}</button>
+                  <button type="button" onClick={resetView} disabled={simulatedDays === 0 && ivAdjustment === 0 && zoom === 'auto' && !showStock && !showLegs} title="Back to today, IV unchanged, automatic range (key: 0)"
+                    className="tap-28 px-2 py-1 rounded border border-gray-700 bg-gray-800 text-[11px] text-gray-300 hover:text-white disabled:opacity-40">Reset view</button>
+                  <div role="group" aria-label="Chart price range" className="flex rounded border border-gray-700 overflow-hidden text-[11px]">
+                    {CHART_ZOOMS.map(([k, label]) => <button key={label} type="button" aria-pressed={zoom === k} onClick={() => setZoom(k)}
+                      className={`tap-28 px-2 py-1 ${zoom === k ? 'bg-tasty-accent text-white' : 'bg-gray-800 text-gray-400 hover:text-white'}`}>{label}</button>)}
+                  </div>
+                  <label className="text-xs text-slate-300 flex items-center gap-2 whitespace-nowrap" title="Plain shares with the same delta as the position today"><input type="checkbox" checked={showStock} onChange={e => setShowStock(e.target.checked)} />Stock, same delta</label>
                   <label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs} onChange={e=>setShowLegs(e.target.checked)}/>Per-leg curves</label>
                   <div className="hidden md:flex text-[10px] text-gray-500 items-center gap-2">
                     <Move size={12} /><span>↔ Time, ↕ Vol</span>
                   </div>
+                  <button type="button" title="Save the chart as a PNG image (share sheet on phones)" aria-label="Save chart as PNG"
+                    onClick={() => { const svg = plotRef.current?.querySelector('svg.recharts-surface'); if (svg) exportChartPng(svg, `Payoff at ${formatCurrency(stockPrice)} spot · T+${simulatedDays} days · IV ${ivAdjustment >= 0 ? '+' : ''}${ivAdjustment}% · ${new Date().toLocaleDateString()}`, `payoff_${localDateStamp()}.png`).catch(() => {}); }}
+                    className="p-1.5 bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 text-gray-400 hover:text-white transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-widest">
+                    <Download size={14} /> PNG
+                  </button>
                   <button onClick={() => setIsFullScreen(!isFullScreen)}
                     className="p-1.5 bg-gray-800 hover:bg-gray-700 rounded border border-gray-700 text-gray-400 hover:text-white transition-all flex items-center gap-2 text-xs font-bold uppercase tracking-widest">
                     {isFullScreen ? <><Minimize2 size={14} /> Close</> : <><Maximize2 size={14} /> Fullscreen</>}
@@ -1695,7 +2127,7 @@
               <div className="flex flex-wrap gap-4 select-none">
                 <div className="flex items-center gap-2 sm:gap-4 max-w-full bg-gray-900 px-3 py-1.5 rounded-full border border-gray-700 shadow-inner">
                   <div className="flex items-center gap-2 text-xs text-tasty-accent font-bold uppercase tracking-wider min-w-[64px] sm:min-w-[80px]">
-                    <Clock size={14} /><span>T+{simulatedDays} Days</span>
+                    <Clock size={14} /><span>T+{simulatedDays} Days</span><span data-testid="sim-date" className="font-normal normal-case text-gray-400">{simDateLabel(simulatedDays)}</span>
                   </div>
                   <div className="h-4 w-px bg-gray-700 mx-1"></div>
                   <div className="flex items-center gap-2">
@@ -1720,7 +2152,8 @@
               </div>
             </div>
             <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'h-[calc(100vh-180px)]' : 'h-[400px]'}`}
-              ref={plotRef} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+              ref={plotRef} role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment) : 'Payoff chart (no legs)'} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
+              onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} style={{ touchAction: 'pan-y' }}>
               {isDragging && (
                 <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
                   <div className="bg-black/80 backdrop-blur-md text-white px-6 py-3 rounded-full border border-tasty-accent/30 shadow-2xl flex items-center gap-6">
@@ -1737,28 +2170,37 @@
                 </div>
               )}
               <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 400 }}>
-                <ComposedChart data={data} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+                <ComposedChart data={plotData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#293955" />
                   <Area type="linear" dataKey="profitFill" baseValue={0} fill="#14b8a6" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   <Area type="linear" dataKey="lossFill" baseValue={0} fill="#f43f5e" fillOpacity={.18} stroke="none" tooltipType="none" isAnimationActive={false} />
                   {showLegs && legs.map((leg,i)=><Line key={leg.id} type="linear" dataKey={`leg${i}`} name={`Leg ${i+1}: ${leg.action} ${leg.type}`} stroke={LEG_COLORS[i%LEG_COLORS.length]} strokeWidth={1.5} strokeDasharray="3 3" dot={false} isAnimationActive={false}/>)}
                   <XAxis dataKey="price" stroke="#666" tick={{ fill: '#888', fontSize: 12 }} domain={['auto', 'auto']} type="number" tickFormatter={axisCurrency} />
-                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
+                  <YAxis stroke="#666" tick={{ fill: '#888', fontSize: 12 }} tickFormatter={v => (showPct ? pctOfRisk(v, base) : axisCurrency(v, Math.max(...yTicks.map(Math.abs))))} domain={[yTicks[0], yTicks[yTicks.length-1]]} ticks={yTicks} interval={0} width={64} />
                   {!isDragging && (
                     <Tooltip contentStyle={{ backgroundColor: '#1e1e1e', border: '1px solid #444', borderRadius: '8px' }}
-                      formatter={(value, name) => [formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />
+                      formatter={(value, name) => [showPct ? `${formatCurrency(value)} (${pctOfRisk(value, base)} of risk)` : formatCurrency(value), name]} labelFormatter={(label) => `Price: ${formatCurrency(Number(label))}`} />
                   )}
                   {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
+                  {expMove && <ReferenceArea x1={expMove.lo} x2={expMove.hi} fill="#a78bfa" fillOpacity={0.08} stroke="#a78bfa" strokeOpacity={0.3} strokeDasharray="2 4" ifOverflow="hidden" />}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
+                  {typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 && <ReferenceLine y={exitMetrics.maxProfit / 2} stroke="#5eead4" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% target', fill: '#5eead4', fontSize: 10, position: 'insideTopRight' }} />}
+                  {typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0 && <ReferenceLine y={exitMetrics.maxLoss / 2} stroke="#fda4af" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% stop', fill: '#fda4af', fontSize: 10, position: 'insideBottomRight' }} />}
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
                   <Line type="monotone" dataKey="currentPL" name="Theoretical" stroke="#ffc107" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
+                  {showStock && <Line type="linear" dataKey="stockPL" name={`Stock, same delta (${stockDelta.toFixed(1)} sh)`} stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="8 3 2 3" dot={false} isAnimationActive={false} />}
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
             {showLegs && <div className="flex flex-wrap gap-3 mt-3 text-xs" aria-label="Individual leg legend">{legs.map((leg,i)=><span key={leg.id} style={{color:LEG_COLORS[i%LEG_COLORS.length]}}>━━ Leg {i+1}: {leg.action} {leg.type}{leg.type!==OptionType.Stock ? ` $${leg.strike}` : ''} · T+{simulatedDays}</span>)}</div>}
             <p className="text-xs text-gray-400 text-center mt-3">Teal + profit / rose − loss at first expiry • amber dashed: simulated total P/L</p>
-            <div className="flex justify-center gap-8 mt-2 text-xs font-bold uppercase tracking-widest">
+            {legs.length > 0 && (() => { const rows = breakevensOverTime(legs, stockPrice, zoomRange(zoom, legs, stockPrice)); return rows.length > 0 && (
+              <table aria-label="Breakevens over time" className="mx-auto mt-2 text-xs font-mono text-gray-300"><thead><tr className="text-gray-400"><th scope="col" className="px-2 font-normal text-left">Day</th><th scope="col" className="px-2 font-normal text-left">Breakevens (modeled, IV unchanged)</th></tr></thead>
+                <tbody>{rows.map(r => <tr key={r.day}><th scope="row" className="px-2 text-left font-normal">T+{r.day}</th><td className="px-2">{r.breakevens.length ? r.breakevens.map(formatCurrency).join(', ') : 'none in chart range'}</td></tr>)}</tbody></table>); })()}
+            {legs.length > 0 && exitPlanText(data, stockPrice, exitMetrics, simulatedDays) && <p data-testid="exit-plan" className="text-xs text-gray-300 text-center mt-1">{exitPlanText(data, stockPrice, exitMetrics, simulatedDays)} Dotted lines mark both levels.</p>}
+            {expMove && <p data-testid="expected-move" className="text-xs text-violet-300 text-center mt-1">Violet band: expected move ±{formatCurrency(expMove.move)} ({formatCurrency(expMove.lo)}–{formatCurrency(expMove.hi)}) over {Math.round(expMove.daysLeft)} days at {(expMove.sigma*100).toFixed(1)}% IV, ≈68% under the model • P/L at first expiry at the edges: {formatCurrency(expMove.plLo)} / {formatCurrency(expMove.plHi)}</p>}
+            <div aria-label="Chart legend" className="flex flex-wrap justify-center gap-x-8 gap-y-2 mt-2 text-xs font-bold uppercase tracking-widest">
               <div className="flex items-center gap-2">
                 <div className="w-4 h-1 bg-tasty-accent shadow-[0_0_8px_rgba(0,208,156,0.4)]"></div>
                 <span className="text-gray-400">At First Expiry</span>
@@ -1767,6 +2209,9 @@
                 <div className="w-4 h-1 border-b-2 border-dashed border-yellow-400"></div>
                 <span className="text-gray-400">T+{simulatedDays} Theoretical</span>
               </div>
+              {/* AR66: the legend lists every series drawn, including the optional ones. */}
+              {showStock && <div className="flex items-center gap-2" data-testid="legend-stock"><svg width="16" height="4" aria-hidden="true"><line x1="0" y1="2" x2="16" y2="2" stroke="#94a3b8" strokeWidth="2" strokeDasharray="8 3 2 3" /></svg><span className="text-gray-400">Stock, same delta ({stockDelta.toFixed(1)} sh)</span></div>}
+              {(typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 || typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0) && <div className="flex items-center gap-2" data-testid="legend-exit"><svg width="16" height="4" aria-hidden="true"><line x1="0" y1="2" x2="16" y2="2" stroke="#5eead4" strokeWidth="2" strokeDasharray="1 4" /></svg><span className="text-gray-400">50% target / stop</span></div>}
             </div>
           </>
         );
@@ -1789,8 +2234,38 @@
         );
       };
 
-      const StrategyGreeks = ({ legs, stockPrice }) => {
+      // AR36: each leg's share of the position Greeks (same model as the totals, so rows sum to them).
+      const legGreeks = (legs, spot) => legs.map(l => getStrategyGreeks([l], spot));
+      // AR54: the position Greeks as plain sentences, plus a delta-gamma estimate for a typical one-day
+      // move (spot x nearest-expiry IV x sqrt(1/365)). Model estimates at the current spot.
+      const greeksInWords = ({ delta, gamma, theta, vega }, symbol, dailyMove) => {
+        const money = v => formatCurrency(Math.abs(Math.round(v * 100) / 100));
+        const out = [];
+        out.push(Math.abs(delta) < 0.5 ? `Close to direction-neutral right now (delta ${delta.toFixed(2)}).`
+          : `Moves like ${delta > 0 ? 'owning' : 'shorting'} about ${Math.round(Math.abs(delta))} shares of ${symbol}.`);
+        if (Math.abs(theta) >= 0.005) out.push(`${theta > 0 ? 'Earns' : 'Costs'} about ${money(theta)} a day from time decay if nothing else changes.`);
+        if (Math.abs(vega) >= 0.005) out.push(`A 1-point rise in implied volatility would ${vega > 0 ? 'add' : 'cost'} about ${money(vega)}.`);
+        if (dailyMove > 0) {
+          const up = delta * dailyMove + 0.5 * gamma * dailyMove ** 2, down = -delta * dailyMove + 0.5 * gamma * dailyMove ** 2;
+          out.push(`A typical one-day move of ±${formatCurrency(dailyMove)} changes P/L by about ${signedCurrency(up)} if up and ${signedCurrency(down)} if down.`);
+        }
+        return out;
+      };
+      // AR89: how fast time decay builds toward the max profit, at today's theta (theta itself grows
+      // toward expiry, so this is a rough pace). Only for positive theta and a finite max profit.
+      const thetaPace = (theta, maxProfit) => {
+        if (!(theta > 0.005) || typeof maxProfit !== 'number' || !(maxProfit > 0.005)) return null;
+        const pct = theta / maxProfit * 100, days = Math.ceil(maxProfit * 0.5 / theta);
+        return `Time decay earns about ${pct < 1 ? pct.toFixed(2) : pct.toFixed(1)}% of the max profit per day; at today's pace, 50% of it in about ${days} day${days === 1 ? '' : 's'} if price and IV hold.`;
+      };
+      const StrategyGreeks = ({ legs, stockPrice, symbol = 'the underlying' }) => {
         const greeks = useMemo(() => getStrategyGreeks(legs, stockPrice), [legs, stockPrice]);
+        const words = useMemo(() => {
+          const em = expectedMoveRange(legs, stockPrice);
+          return legs.length ? greeksInWords(greeks, symbol, em ? stockPrice * em.sigma * Math.sqrt(1 / 365) : 0) : [];
+        }, [greeks, legs, stockPrice, symbol]);
+        const perLeg = useMemo(() => legGreeks(legs, stockPrice), [legs, stockPrice]);
+        const pace = useMemo(() => (legs.length ? thetaPace(greeks.theta, calculateStrategyMetrics(legs).maxProfit) : null), [greeks, legs]);
         const fmt = (v) => (Math.abs(v) < 0.01 && v !== 0) ? v.toFixed(4) : v.toFixed(2);
         // AR22: position totals (100 shares per contract); the unit line is visible because the
         // title tooltip cannot be read on touch screens.
@@ -1803,12 +2278,24 @@
             <div className="text-[11px] text-gray-400 mt-1">{unit}</div>
           </div>
         );
+        const cols = ['delta', 'gamma', 'theta', 'vega'];
         return (
+          <div className="space-y-3">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <GreekCard label="Delta" value={greeks.delta} icon={TrendingUp} colorClass="text-blue-400" unit="share-equivalent ($ per $1 move)" tooltip="Rate of change of value w.r.t. underlying price. +Delta benefits from price rise." />
             <GreekCard label="Gamma" value={greeks.gamma} icon={Activity} colorClass="text-purple-400" unit="delta change per $1 move" tooltip="Rate of change of Delta. +Gamma means Delta accelerates as price rises." />
             <GreekCard label="Theta" value={greeks.theta} icon={Hourglass} colorClass={greeks.theta >= 0 ? 'text-green-400' : 'text-tasty-danger'} unit="$ per day" tooltip="Time decay per day. +Theta benefits from time passing." />
             <GreekCard label="Vega" value={greeks.vega} icon={Sigma} colorClass="text-yellow-400" unit="$ per 1 IV point" tooltip="Sensitivity to 1% IV change. +Vega benefits from IV increase." />
+          </div>
+          {words.length > 0 && <ul aria-label="Greeks in plain words" className="text-sm text-gray-300 space-y-1 list-disc pl-5">{words.map(w => <li key={w}>{w}</li>)}{pace && <li data-testid="theta-pace">{pace}</li>}</ul>}
+          {legs.length > 1 && <details className="bg-tasty-panel rounded-lg border border-gray-700 p-3 text-xs">
+            <summary className="cursor-pointer text-gray-300 font-semibold">Greeks by leg</summary>
+            <div className="overflow-x-auto mt-2"><table className="w-full font-mono" aria-label="Greeks by leg">
+              <thead><tr className="text-gray-400 text-left"><th scope="col" className="py-1 pr-2 font-normal sticky left-0 z-10 bg-tasty-panel">Leg</th>{cols.map(k => <th key={k} scope="col" className="py-1 px-2 text-right font-normal capitalize">{k}</th>)}</tr></thead>
+              <tbody>{legs.map((l, i) => <tr key={l.id ?? i} className="border-t border-gray-800"><th scope="row" className="py-1 pr-2 text-left font-normal text-gray-300 whitespace-nowrap sticky left-0 z-10 bg-tasty-panel">{legLabel(l)}</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right">{fmt(perLeg[i][k])}</td>)}</tr>)}</tbody>
+              <tfoot><tr className="border-t border-gray-600 text-white"><th scope="row" className="py-1 pr-2 text-left sticky left-0 z-10 bg-tasty-panel">Total</th>{cols.map(k => <td key={k} className="py-1 px-2 text-right font-bold">{fmt(greeks[k])}</td>)}</tr></tfoot>
+            </table></div>
+          </details>}
           </div>
         );
       };
@@ -1848,7 +2335,96 @@
         );
       };
 
+      // AR29: whole-position edits. Scaling keeps entry premiums (same trade, more or fewer contracts);
+      // shifting strikes reprices each moved option with the model, because its old premium no longer applies.
+      const strikeStep = spot => (spot >= 200 ? 5 : spot >= 25 ? 1 : 0.5);
+      const canHalve = legs => legs.length > 0 && legs.every(l => l.contracts >= 2 && Number.isInteger(l.contracts / 2));
+      const scaleLegs = (legs, factor) => legs.map(l => ({ ...l, contracts: Math.max(0.01, Math.round(l.contracts * factor * 100) / 100) }));
+      // AR52: size the whole position to a risk budget. Keeps the leg ratio (quantities divided by
+      // their common factor), takes as many whole units as fit, and re-checks the modeled max loss.
+      const sizeToRisk = (legs, budget, metricsFn = calculateStrategyMetrics) => {
+        if (!legs.length) return { error: 'Add legs first.' };
+        if (!(budget > 0)) return { error: 'Enter a budget above $0.' };
+        if (!legs.every(l => Number.isInteger(l.contracts) && l.contracts > 0)) return { error: 'Quantities must be whole numbers.' };
+        const m = metricsFn(legs);
+        if (m.maxLoss === 'Unlimited') return { error: 'Max loss is unlimited, so no size fits a budget. Add a protective leg first.' };
+        const loss = -m.maxLoss;
+        if (!(loss > 0)) return { error: 'This position has no modeled loss to size against.' };
+        const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+        const g = legs.reduce((acc, l) => gcd(acc, l.contracts), 0);
+        const unitLoss = loss / g;
+        let n = Math.floor(budget / unitLoss + 1e-9);
+        if (n < 1) return { error: `One unit of this position risks ${formatCurrency(unitLoss)}, more than ${formatCurrency(budget)}.` };
+        const build = k => legs.map(l => ({ ...l, contracts: (l.contracts / g) * k }));
+        while (n >= 1) {
+          const sized = build(n), risk = -metricsFn(sized).maxLoss;
+          if (risk <= budget + 0.005) return { legs: sized, units: n, risk };
+          n--;
+        }
+        return { error: `One unit of this position risks more than ${formatCurrency(budget)}.` };
+      };
+      // AR56: early-assignment watch for short options that are in the money with little time value
+      // left (under $0.10 a share) or 5 days or less to expiry. US equity options are American-style.
+      const assignmentRisk = (legs, spot, model) => legs.filter(l => l.action === ActionType.Sell && l.type !== OptionType.Stock).map(l => {
+        const intrinsic = l.type === OptionType.Call ? Math.max(spot - l.strike, 0) : Math.max(l.strike - spot, 0);
+        if (!(intrinsic > 0)) return null;
+        const value = calculateOptionPrice(spot, l.strike, Math.max(l.expiry, 0) / 365, model.rate, l.iv / 100, l.type, model.dividend);
+        const extrinsic = Math.max(0, value - intrinsic);
+        if (extrinsic >= 0.10 && l.expiry > 5) return null;
+        return { id: l.id, text: `Short ${l.type} ${l.strike} is ${formatCurrency(intrinsic)} in the money with about ${formatCurrency(extrinsic)} of time value left${l.expiry <= 5 ? ` and ${l.expiry} day${l.expiry === 1 ? '' : 's'} to expiry` : ''}: early assignment is possible.` };
+      }).filter(Boolean);
+      // AR77: entry prices far from the model at the leg's own IV (over 30% and over $0.20 a share)
+      // are flagged as possible typos or stale quotes; also prices below intrinsic value.
+      const priceCheck = (legs, spot, model) => legs.filter(l => l.type !== OptionType.Stock && l.expiry > 0).map(l => {
+        const fair = calculateOptionPrice(spot, l.strike, l.expiry / 365, model.rate, l.iv / 100, l.type, model.dividend);
+        const intrinsic = l.type === OptionType.Call ? Math.max(spot - l.strike, 0) : Math.max(l.strike - spot, 0);
+        if (l.price + 0.01 < intrinsic) return { id: l.id, text: `${l.type} ${l.strike}: entry ${formatCurrency(l.price)} is below intrinsic value ${formatCurrency(intrinsic)}.` };
+        const gap = Math.abs(l.price - fair);
+        if (gap > 0.2 && gap > 0.3 * Math.max(fair, 0.01)) return { id: l.id, text: `${l.type} ${l.strike}: entry ${formatCurrency(l.price)} vs model ${formatCurrency(fair)} at IV ${l.iv}%. Check the price or the IV.` };
+        return null;
+      }).filter(Boolean);
+      // AR55: the other side of the trade: every Buy becomes a Sell and back, entry prices kept, so a
+      // credit spread shows as the matching debit spread (and the payoff mirrors around zero).
+      const flipSides = legs => legs.map(l => ({ ...l, action: l.action === ActionType.Buy ? ActionType.Sell : ActionType.Buy }));
+      const canShift = (legs, delta) => legs.some(l => l.type !== OptionType.Stock) && legs.every(l => l.type === OptionType.Stock || l.strike + delta > 0);
+      const shiftStrikes = (legs, delta, spot, model) => legs.map(l => {
+        if (l.type === OptionType.Stock) return l;
+        const strike = Math.round((l.strike + delta) * 100) / 100;
+        return { ...l, strike, premiumSource: 'Theoretical model', quoteTimestamp: null,
+          price: parseFloat(calculateOptionPrice(spot, strike, l.expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
+      });
+      // AR44: roll every option leg's expiry by whole days and reprice with the model (the old premium
+      // belonged to the old expiry). Absolute expiry dates move with it. Stock legs are untouched.
+      const canShiftExpiry = (legs, days) => legs.some(l => l.type !== OptionType.Stock) && legs.every(l => l.type === OptionType.Stock || (l.expiry + days >= 1 && l.expiry + days <= 3650));
+      const shiftExpiries = (legs, days, spot, model) => legs.map(l => {
+        if (l.type === OptionType.Stock) return l;
+        const expiry = Math.round((l.expiry + days) * 100) / 100;
+        return { ...l, expiry, expiryAt: l.expiryAt != null ? l.expiryAt + days * 86400000 : l.expiryAt, premiumSource: 'Theoretical model', quoteTimestamp: null,
+          price: parseFloat(calculateOptionPrice(spot, l.strike, expiry / 365, model.rate, l.iv / 100, l.type, model.dividend).toFixed(2)) };
+      });
+      // AR61: move one leg up or down the list (an undoable edit); out-of-range moves return the same list.
+      const moveLeg = (legs, index, dir) => {
+        const j = index + dir;
+        if (index < 0 || index >= legs.length || j < 0 || j >= legs.length) return legs;
+        const next = legs.slice(); [next[index], next[j]] = [next[j], next[index]]; return next;
+      };
+      // AR59: the calendar date behind a leg's DTE (its recorded expiry date, else today + DTE), with a
+      // weekend flag because listed options expire on trading days.
+      const expiryDateLabel = (leg, now = Date.now(), { locale, timeZone } = {}) => {
+        if (!leg || leg.type === OptionType.Stock || !Number.isFinite(leg.expiry)) return null;
+        const at = typeof leg.expiryAt === 'number' ? leg.expiryAt : now + leg.expiry * 86400000;
+        const d = new Date(at);
+        const text = d.toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone });
+        const dow = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone }).format(d);
+        return { text, weekend: dow === 'Sat' || dow === 'Sun', back: dow === 'Sat' ? 1 : dow === 'Sun' ? 2 : 0 };
+      };
+      // AR43: compact legs (one line per leg; tap to edit one at a time). Starts on for small screens.
+      const compactLegText = l => `${l.action === ActionType.Buy ? 'BUY' : 'SELL'} ${l.contracts} ${l.type === OptionType.Stock ? 'Stock' : `${l.type} ${l.strike} · ${l.expiry}d`} @ ${l.price}`;
       const StrategyBuilder = ({ legs, setLegs, stockPrice, onDeltaHedge, onSave, onSyncChain, chainSyncable, chainLookup, iv30, model, spotProvenance }) => {
+        const [sizeNote, setSizeNote] = useState(null);
+        const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);
+        const assignment = useMemo(() => assignmentRisk(legs, stockPrice, model), [legs, stockPrice, model]);
+        const priceFlags = useMemo(() => priceCheck(legs, stockPrice, model), [legs, stockPrice, model]);
         const addLeg = () => {
           const newLeg = {
             id: Math.random().toString(36).substr(2, 9),
@@ -1859,6 +2435,8 @@
           setLegs([...legs, newLeg]);
         };
         const removeLeg = (id) => setLegs(legs.filter((l) => l.id !== id));
+        const [compact, setCompact] = useState(() => !startPanelsOpen());
+        const [editing, setEditing] = useState(null);
         const updateLeg = (id, field, value) => {
           const updated = legs.map((l) => {
             if (l.id !== id) return l;
@@ -1870,6 +2448,7 @@
             const ul = { ...l, [field]: nv };
             if(field==='price') {ul.premiumSource='Manual';ul.quoteTimestamp=null;}
             else if(['type','strike','expiry','iv'].includes(field)) {ul.premiumSource='Theoretical model';ul.quoteTimestamp=null;}
+            if (field === 'expiry' && ul.expiryAt != null) ul.expiryAt = null; // AR60: a typed DTE replaces any recorded expiry date
             if (ul.type !== OptionType.Stock && ul.strike <= 0) ul.strike = Math.max(0.01, Math.round(stockPrice));
             // Stock -> option: restore a usable expiry and IV before pricing (F5).
             if (field === 'type' && ul.type !== OptionType.Stock && l.type === OptionType.Stock) {
@@ -1927,6 +2506,30 @@
                 </div>
               </div>
             </div>
+            {legs.length > 0 && (() => {
+              const step = strikeStep(stockPrice);
+              const btn = 'tap-28 px-2.5 py-1.5 rounded bg-gray-800 hover:bg-gray-700 border border-gray-600 text-gray-100 font-semibold disabled:opacity-40';
+              // AR73: on phones the tools start folded (one summary line); the assignment watch stays outside.
+              return <div className="-mt-3 mb-4 text-xs space-y-2"><details open={toolsOpen} onToggle={e => setToolsOpen(e.currentTarget.open)}>
+                <summary className="cursor-pointer text-gray-400 select-none">Whole position tools <span className="text-gray-500">(size, flip, strikes, expiry, risk budget)</span></summary>
+                <div className="flex flex-wrap items-center gap-2 mt-2" role="group" aria-label="Adjust whole position">
+                <button type="button" className={btn} aria-pressed={compact} onClick={() => { setCompact(c => !c); setEditing(null); }} title="Show each leg on one line; tap a leg to edit it">{compact ? 'Expand legs' : 'Compact legs'}</button>
+                <button type="button" className={btn} onClick={() => setLegs(scaleLegs(legs, 2))} title="Double every leg's quantity (entry premiums kept)">Size ×2</button>
+                <button type="button" className={btn} disabled={!canHalve(legs)} onClick={() => setLegs(scaleLegs(legs, 0.5))} title="Halve every leg's quantity (needs even quantities)">Size ½</button>
+                <button type="button" className={btn} disabled={!legs.length} onClick={() => setLegs(flipSides(legs))} title="Take the other side: every Buy becomes Sell and back (entry prices kept)">Flip side</button>
+                <button type="button" className={btn} disabled={!canShift(legs, -step)} onClick={() => setLegs(shiftStrikes(legs, -step, stockPrice, model))} title="Move every option strike down and reprice with the model">Strikes −{step}</button>
+                <button type="button" className={btn} disabled={!canShift(legs, step)} onClick={() => setLegs(shiftStrikes(legs, step, stockPrice, model))} title="Move every option strike up and reprice with the model">Strikes +{step}</button>
+                <button type="button" className={btn} disabled={!canShiftExpiry(legs, -7)} onClick={() => setLegs(shiftExpiries(legs, -7, stockPrice, model))} title="Move every option expiry 7 days earlier and reprice with the model">Expiry −7d</button>
+                <button type="button" className={btn} disabled={!canShiftExpiry(legs, 7)} onClick={() => setLegs(shiftExpiries(legs, 7, stockPrice, model))} title="Move every option expiry 7 days later and reprice with the model">Expiry +7d</button>
+                <label className="flex items-center gap-1 text-gray-300" title="Resize every leg (same ratio) so the modeled max loss fits this budget">Risk budget $
+                  <NumberField aria-label="Risk budget in dollars" invalidHint="Enter a budget above 0" value={null} placeholder="e.g. 1000" className="w-24 bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs font-mono"
+                    onCommit={v => { const r = sizeToRisk(legs, Number(v)); if (r.error) { setSizeNote(r.error); return; } setLegs(r.legs); setSizeNote(`Sized to ${r.units} unit${r.units === 1 ? '' : 's'}: max loss ${formatCurrency(r.risk)} of ${formatCurrency(Number(v))}.`); }} /></label>
+                {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
+                </div></details>
+                {assignment.length > 0 && <ul aria-label="Early assignment watch" className="basis-full text-amber-300 space-y-1 list-disc pl-5">{assignment.map(a => <li key={a.id}>{a.text}</li>)}</ul>}
+                {priceFlags.length > 0 && <ul aria-label="Price check" className="text-sky-200 space-y-1 list-disc pl-5">{priceFlags.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
+              </div>;
+            })()}
             {/* Leg editor layout follows the width of THIS panel (container query), not the window:
                 the panel is only ~40% wide on desktop, where a 12-column row left Qty and Price
                 about 30px wide. Every field has its own visible label at every size. */}
@@ -1935,9 +2538,18 @@
                 const isStock = leg.type === OptionType.Stock;
                 const field = 'w-full bg-gray-900 border border-gray-700 text-white rounded px-2.5 py-2 text-sm font-mono leg-input';
                 const off = isStock ? ' opacity-30 cursor-not-allowed' : '';
+                if (compact && editing !== leg.id) return (
+                  <div key={leg.id} className="flex items-center gap-2 bg-tasty-dark rounded border border-gray-800">
+                    <button type="button" onClick={() => setEditing(leg.id)} aria-label={`Edit leg ${legIndex + 1}: ${compactLegText(leg)}`}
+                      className="flex-1 min-w-0 text-left font-mono text-sm px-3 py-3 truncate hover:bg-gray-800 rounded">
+                      <span className={leg.action === ActionType.Buy ? 'text-tasty-accent' : 'text-tasty-danger'}>{compactLegText(leg).split(' ')[0]}</span> {compactLegText(leg).split(' ').slice(1).join(' ')}
+                    </button>
+                    <span className="text-xs text-gray-400 pr-3" aria-hidden="true">Edit ▸</span>
+                  </div>
+                );
                 return (
                   <div key={leg.id} className="leg-row bg-tasty-dark p-3 rounded border border-gray-800 hover:border-gray-600 transition-colors">
-                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button></div>
+                    <div className="leg-meta text-xs text-cyan-200 flex flex-wrap justify-between gap-2"><span>{leg.premiumSource || 'Unknown / legacy premium'}{formatStamp(leg.quoteTimestamp) ? ` · ${formatStamp(leg.quoteTimestamp)}` : ' · timestamp unavailable'}</span><button type="button" onClick={()=>setLegs([...legs,{...leg,id:`dup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 9)}`}])} className="tap-28 px-2 -my-1 rounded text-violet-300 hover:bg-gray-800">Duplicate leg</button>{legs.length > 1 && <span className="flex gap-1"><button type="button" aria-label={`Move leg ${legIndex + 1} up`} title="Move up" disabled={legIndex === 0} onClick={() => setLegs(moveLeg(legs, legIndex, -1))} className="tap-28 px-2 -my-1 rounded text-gray-300 hover:bg-gray-800 disabled:opacity-30">↑</button><button type="button" aria-label={`Move leg ${legIndex + 1} down`} title="Move down" disabled={legIndex === legs.length - 1} onClick={() => setLegs(moveLeg(legs, legIndex, 1))} className="tap-28 px-2 -my-1 rounded text-gray-300 hover:bg-gray-800 disabled:opacity-30">↓</button></span>}{compact && <button type="button" onClick={() => setEditing(null)} className="tap-28 px-2 -my-1 rounded text-gray-200 bg-gray-800 hover:bg-gray-700">Done</button>}</div>
                     <label className="leg-field">
                       <span className="leg-label" title="Buy or sell">Action</span>
                       <select aria-label={`Leg ${legIndex + 1} action`} value={leg.action} onChange={(e) => updateLeg(leg.id, 'action', e.target.value)} className={`w-full bg-gray-900 border border-gray-700 rounded px-2 py-2 text-sm font-bold leg-input ${leg.action === ActionType.Buy ? 'text-tasty-accent' : 'text-tasty-danger'}`}>
@@ -1960,6 +2572,7 @@
                     <label className="leg-field">
                       <span className="leg-label" title="Days to expiry">DTE</span>
                       <NumberField aria-label={`Leg ${legIndex + 1} days to expiry`} value={leg.expiry} disabled={isStock} onCommit={(v) => updateLeg(leg.id, 'expiry', v)} className={field + off} />
+                      {(() => { const e = expiryDateLabel(leg); return e && <span data-testid="expiry-date" className={`text-[10px] mt-0.5 ${e.weekend ? 'text-amber-300' : 'text-gray-400'}`} title={e.weekend ? 'Falls on a weekend; listed options expire on trading days' : 'Expiry date'}>{e.text}{e.weekend ? ' · weekend' : ''}{e.weekend && leg.expiry - e.back >= 1 && <button type="button" onClick={(ev) => { ev.preventDefault(); updateLeg(leg.id, 'expiry', String(leg.expiry - e.back)); }} className="tap-28 ml-1 px-1.5 rounded bg-amber-900/60 text-amber-100 hover:bg-amber-800" title="Move this leg's expiry to the Friday before (repriced like any DTE edit)">Use Fri</button>}</span>; })()}
                     </label>
                     <label className="leg-field">
                       <span className="leg-label" title="Strike price">Strike</span>
@@ -2097,12 +2710,51 @@
         );
       };
 
-      const SavedStrategies = ({ strategies, onLoad, onDelete, persist }) => {
-        const exportToJSON = (strategy) => {
+      // AR46: a saved strategy becomes comparison side A, aged to today like a load would, with its own
+      // saved spot recorded so the drift note can say how far spot has moved since.
+      const snapshotFromSaved = (saved, now = Date.now()) => ({
+        symbol: saved.symbol, spot: saved.underlyingPrice, name: saved.name,
+        legs: JSON.parse(JSON.stringify(ageSavedLegs(saved.legs, saved.timestamp, now).legs)),
+      });
+      // AR53: filter saved strategies by words in the name, symbol or note (every word must match,
+      // case-insensitive); an empty query keeps all.
+      const filterSaved = (list, query) => {
+        const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+        if (!words.length) return list;
+        return list.filter(s => { const hay = `${s.name} ${s.symbol} ${s.note || ''}`.toLowerCase(); return words.every(w => hay.includes(w)); });
+      };
+      // AR80: a saved strategy's modeled P/L now: its legs aged to today (same as a load), priced at the
+      // current spot with each leg's saved IV and the saved model. Only for the ticker on screen.
+      const savedPLNow = (saved, symbol, spot, now = Date.now()) => {
+        if (!saved || saved.symbol !== symbol || !(spot > 0)) return null;
+        const aged = ageSavedLegs(saved.legs, saved.timestamp, now).legs;
+        const model = saved.model || {};
+        return aged.reduce((sum, l) => sum + calculateLegProfit({ ...l, model }, spot, 0, 0), 0);
+      };
+      // AR75: sort saved strategies (a copy): newest first (unknown dates last), by name, or by symbol
+      // then newest.
+      const sortSaved = (list, key) => {
+        const t = s => (Number.isFinite(s.timestamp) ? s.timestamp : -Infinity);
+        const byName = (a, b) => String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base', numeric: true });
+        const cmp = { newest: (a, b) => t(b) - t(a), name: byName, symbol: (a, b) => String(a.symbol).localeCompare(String(b.symbol)) || t(b) - t(a) }[key];
+        return cmp ? list.slice().sort(cmp) : list;
+      };
+      // AR90: sort by modeled P/L now (best first). Strategies on another ticker have no figure and
+      // go last, newest first among them.
+      const sortByPLNow = (list, plOf) => {
+        const t = s => (Number.isFinite(s.timestamp) ? s.timestamp : -Infinity);
+        const rows = list.map(s => ({ s, pl: plOf(s) }));
+        return rows.sort((a, b) => (a.pl == null) - (b.pl == null) || (a.pl == null ? t(b.s) - t(a.s) : b.pl - a.pl)).map(r => r.s);
+      };
+      const SavedStrategies = ({ strategies, onLoad, onDelete, persist, onCompare, onNote, symbol, spot }) => {
+        const [query, setQuery] = useState('');
+        const [sortKey, setSortKey] = useState('newest');
+        const shown = sortKey === 'plNow' ? sortByPLNow(filterSaved(strategies, query), s => savedPLNow(s, symbol, spot)) : sortSaved(filterSaved(strategies, query), sortKey);
+        const exportToJSON = (strategy, fileName) => {
           const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(strategy, null, 2));
           const a = document.createElement('a');
           a.setAttribute('href', dataStr);
-          a.setAttribute('download', `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`); // D1
+          a.setAttribute('download', fileName || `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`); // D1
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -2125,9 +2777,20 @@
               <div className="space-y-4">
                 <h3 className="text-gray-400 text-xs font-bold uppercase tracking-wider flex items-center gap-2 px-1">
                   <Bookmark size={14} className="text-yellow-500" /> Saved {persist ? '(persisted)' : '(session only)'}
+                  <button type="button" onClick={() => exportToJSON(strategies, `color-lab-saved_${localDateStamp()}.json`)} title="Download every saved strategy as one JSON file; restore it with Import JSON"
+                    className="tap-28 ml-auto px-2 rounded normal-case tracking-normal font-semibold text-gray-300 hover:bg-gray-800">Back up all</button>
                 </h3>
+                {strategies.length > 2 && <div className="flex items-center gap-2 px-1">
+                  <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
+                    className="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded px-2.5 py-2 text-sm text-white" />
+                  <select aria-label="Sort saved strategies" value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-gray-900 border border-gray-700 rounded px-1.5 py-2 text-xs text-gray-200">
+                    <option value="newest">Newest</option><option value="name">Name</option><option value="symbol">Symbol</option><option value="plNow">P/L now</option>
+                  </select>
+                  <span data-testid="saved-count" className="text-[11px] text-gray-400 whitespace-nowrap">{shown.length} of {strategies.length}</span>
+                </div>}
+                {!shown.length && <p className="text-xs text-gray-400 px-1">No saved strategy matches “{query}”.</p>}
                 <div className="grid grid-cols-1 gap-3">
-                  {strategies.map((strategy) => (
+                  {shown.map((strategy) => (
                     <div key={strategy.id} className="bg-tasty-panel p-4 rounded-lg border border-gray-700 hover:border-gray-500 transition-all group">
                       <div className="flex justify-between items-start mb-2">
                         <div>
@@ -2138,8 +2801,10 @@
                               <Clock size={10} /> {strategy.timestamp ? new Date(strategy.timestamp).toLocaleDateString() : 'Date unknown'}
                             </span>
                           </div>
+                          {strategy.note && <p data-testid="saved-note" className="text-xs text-gray-300 italic mt-2 break-words">“{strategy.note}”</p>}
                         </div>
                         <div className="flex gap-1 hover-reveal">
+                          {onNote && <button type="button" onClick={() => onNote(strategy)} className="tap-28 px-2 whitespace-nowrap hover:bg-gray-700 rounded text-[10px] text-gray-400 hover:text-white" title="Add or edit a short thesis note (stays in this browser; not in share links)">{strategy.note ? 'Edit note' : 'Add note'}</button>}
                           <button onClick={() => exportToJSON(strategy)} className="p-1.5 hover:bg-gray-700 rounded text-gray-400 hover:text-white" title="Export to JSON">
                             <Download size={14} />
                           </button>
@@ -2151,10 +2816,15 @@
                       <div className="flex items-center justify-between mt-3">
                         <div className="text-[10px] text-gray-400 font-mono">
                           {strategy.legs.length} Leg{strategy.legs.length !== 1 ? 's' : ''} • Spot: {formatCurrency(strategy.underlyingPrice)}
+                          {/* AR91: what the trade cost or paid when it was saved */}
+                          <span data-testid="saved-net-entry"> • {(n => (Math.abs(n) < 0.005 ? 'Even' : n < 0 ? `Debit ${formatCurrency(-n)}` : `Credit ${formatCurrency(n)}`))(netEntry(strategy.legs))}</span>
+                          {(() => { const pl = savedPLNow(strategy, symbol, spot); return pl == null ? null : <div data-testid="saved-pl-now" className={pl >= 0 ? 'text-tasty-accent' : 'text-tasty-danger'} title="Modeled P/L if closed now at the current spot (saved IVs, aged to today)">Now at {formatCurrency(spot)}: {signedCurrency(pl)}</div>; })()}
                         </div>
                         <button onClick={() => onLoad(strategy)} className="flex items-center gap-1.5 px-3 py-1 bg-tasty-accent hover:bg-tasty-accent/90 text-black text-[10px] font-bold uppercase rounded transition-colors">
                           <ExternalLink size={10} /> Load Strategy
                         </button>
+                        {onCompare && <button type="button" onClick={() => onCompare(strategy)} title="Use this saved strategy as A in Trade comparison against the builder"
+                          className="tap-28 px-3 py-1 bg-violet-700 hover:bg-violet-600 text-white text-[10px] font-bold uppercase rounded transition-colors">Compare as A</button>}
                       </div>
                     </div>
                   ))}
@@ -2168,6 +2838,104 @@
       /* ================================================================
          MAIN APP
          ================================================================ */
+      // AR27: phones and tablets get a dock with the strategy's max profit / loss and jumps to the sections
+      // that sit far apart in the single-column layout. Hidden at lg and up, where both columns are visible.
+      const DOCK_SECTIONS = [['legs-section', 'Legs'], ['chart-section', 'Chart'], ['scenario-section', 'Scenarios']];
+      // AR64: the dock marks the section being read: the last one whose top has passed 40% of the
+      // viewport height (sections in page order; tops relative to the viewport); none above the first.
+      const activeDockSection = (tops, viewportHeight) => {
+        let active = null;
+        for (const [id, top] of tops) if (Number.isFinite(top) && top <= viewportHeight * 0.4) active = id;
+        return active;
+      };
+      const dockFigures = metrics => ({
+        profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
+        loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
+      });
+      // AR42: the line printed at the top of a PDF / paper copy.
+      const printHeading = (symbol, spot, source, at = new Date()) =>
+        `${symbol} at ${formatCurrency(spot)} (${source}) · printed ${at.toLocaleString()} · analysis only, not investment advice; verify prices with your broker.`;
+      // Collapsed panels cannot be shown by CSS alone, so they are opened for printing and closed again after.
+      const openDetailsForPrint = root => {
+        const closed = [...root.querySelectorAll('details:not([open])')];
+        closed.forEach(d => { d.open = true; });
+        return () => closed.forEach(d => { d.open = false; });
+      };
+      // AR48: plain-text summary for notes or chat: legs, key figures, Greeks, source and a not-advice line.
+      const strategySummaryText = ({ name, symbol, spot, source, legs, metrics, greeks, at = new Date(), beOverTime = [], net = null, pace = null }) => {
+        const money = v => (v === 'Unlimited' ? 'Unlimited' : formatCurrency(v));
+        const leg = l => `- ${l.action === ActionType.Buy ? 'Buy' : 'Sell'} ${l.contracts} ${l.type === OptionType.Stock ? 'x 100 shares' : `${l.type} ${l.strike} exp ${l.expiry}d (IV ${l.iv}%)`} @ ${formatCurrency(l.price)}`;
+        return [
+          `${name} on ${symbol} at ${formatCurrency(spot)} (${source}), ${at.toLocaleString()}`,
+          ...legs.map(leg),
+          // AR87: net debit / credit at entry (before costs), when supplied.
+          ...(net == null ? [] : [`${netEntryText(net)} (before costs)`]),
+          `Max profit ${money(metrics.maxProfit)} · Max loss ${money(metrics.maxLoss)} · Breakevens ${metrics.breakevens.length ? metrics.breakevens.map(formatCurrency).join(', ') : 'none'}${metrics.approximate ? ' (approximate)' : ''}`,
+          `Delta ${greeks.delta.toFixed(2)} · Gamma ${greeks.gamma.toFixed(4)} · Theta ${greeks.theta.toFixed(2)}/day · Vega ${greeks.vega.toFixed(2)}/IV pt`,
+          // AR93: theta pace toward max profit, when supplied.
+          ...(pace ? [pace] : []),
+          // AR68: breakevens on the way to expiry (modeled, IV unchanged), when supplied.
+          ...(beOverTime.length ? [`Breakevens over time: ${beOverTime.map(r => `T+${r.day} ${r.breakevens.length ? r.breakevens.map(formatCurrency).join(' / ') : 'none'}`).join('; ')}`] : []),
+          'Model estimates, not investment advice. Verify prices with your broker.',
+        ].join('\n');
+      };
+      // AR58: undo / redo as pure steps over {past, present, future}; each stack keeps the last 30.
+      const undoStep = ({ past, present, future }) => (past.length ? { past: past.slice(0, -1), present: past[past.length - 1], future: [...future.slice(-29), present] } : null);
+      const redoStep = ({ past, present, future }) => (future.length ? { past: [...past.slice(-29), present], present: future[future.length - 1], future: future.slice(0, -1) } : null);
+      // AR47: keep the browser's install offer (Chrome / Edge / Android) for an in-app button; it can be
+      // used once. Returns the outcome for the status line.
+      const runInstallPrompt = async deferred => {
+        if (!deferred || typeof deferred.prompt !== 'function') return 'unavailable';
+        await deferred.prompt();
+        const choice = await deferred.userChoice;
+        return choice?.outcome === 'accepted' ? 'installed' : 'dismissed';
+      };
+      // AR38: tickers that loaded successfully this session, newest first (memory only; never stored).
+      const pushRecent = (list, sym, max = 6) => (typeof sym === 'string' && /^[A-Z0-9.^/-]{1,20}$/.test(sym)) ? [sym, ...list.filter(x => x !== sym)].slice(0, max) : list;
+      // AR33: single-key shortcuts for keyboards. Ignored while typing, in dialogs, or with Ctrl/Cmd/Alt held.
+      const SHORTCUTS = [['/', 'Focus the ticker box'], ['L', 'Jump to Strategy Legs'], ['C', 'Jump to the payoff chart'], ['S', 'Jump to Scenario Lab'], ['?', 'Show these shortcuts'], ['Ctrl/Cmd+Z', 'Undo leg edit'], ['Ctrl+Y / Ctrl/Cmd+Shift+Z', 'Redo leg edit'], ['[ and ]', 'Payoff chart: one day earlier / later'], ['- and =', 'Payoff chart: IV shift down / up 1 point'], ['0', 'Payoff chart: reset view (today, IV unchanged, auto range)'], ['%', 'Payoff chart: $ P/L or % of risk']];
+      // AR67: chart keys, handled by the payoff chart itself (it owns the day and IV sliders). Same
+      // guards as the other single-key shortcuts.
+      const chartKeyFor = e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return null;
+        if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;
+        return { '[': { days: -1 }, ']': { days: 1 }, '-': { iv: -1 }, '=': { iv: 1 }, '+': { iv: 1 }, '0': { reset: true }, '%': { pct: true } }[String(e.key)] || null;
+      };
+      const shortcutFor = e => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return null;
+        if (e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]')) return null;
+        const k = String(e.key);
+        if (k === '/') return { type: 'focus', target: 'ticker' };
+        if (k === '?') return { type: 'help' };
+        const jump = { l: 'legs-section', c: 'chart-section', s: 'scenario-section' }[k.toLowerCase()];
+        return jump && !e.shiftKey ? { type: 'jump', target: jump } : null;
+      };
+      // AR34: on phones and tablets the provenance and pricing panels start collapsed (one-line summary
+      // stays visible) so the legs are near the top; from lg up they start open. Users can toggle either.
+      const startPanelsOpen = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
+      const pricingGist = m => `${(m.rate * 100).toFixed(2).replace(/\.?0+$/, '')}% rate · ${(m.dividend * 100).toFixed(2).replace(/\.?0+$/, '')}% yield · ${formatCurrency(m.commission)}/contract · ${formatCurrency(m.slippage)} slippage`;
+      const MobileDock = ({ legs }) => {
+        const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
+        const go = id => document.getElementById(id)?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' });
+        const [active, setActive] = useState(null);
+        useEffect(() => {
+          // Three rectangle reads per scroll event; React skips the render when the section is unchanged.
+          const onScroll = () => setActive(activeDockSection(DOCK_SECTIONS.map(([id]) => [id, document.getElementById(id)?.getBoundingClientRect().top ?? NaN]), window.innerHeight));
+          onScroll(); window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', onScroll);
+          return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); };
+        }, []);
+        return (
+          <nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-tasty-panel/95 backdrop-blur border-t border-gray-700 px-3 pt-2 flex items-center gap-2 text-xs" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+            <div className="flex-1 min-w-0 font-mono leading-tight">
+              <div className="truncate"><span className="text-gray-400">Max profit </span><span className="text-tasty-accent">{f.profit}</span></div>
+              <div className="truncate"><span className="text-gray-400">Max loss </span><span className="text-tasty-danger">{f.loss}</span></div>
+            </div>
+            {DOCK_SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)} aria-current={active === id ? 'location' : undefined}
+              className={`tap-28 px-2.5 py-2 rounded font-semibold ${active === id ? 'bg-tasty-accent text-black' : 'bg-gray-800 text-gray-100'}`}>{label}</button>)}
+          </nav>
+        );
+      };
+
       const App = () => {
         // --- Core state ---
         const [symbol, setSymbol] = useState('SPY');
@@ -2194,8 +2962,44 @@
           setHistory(h=>[...h.slice(-29),prev]);commitLegs(value);};
         // Replaces the legs without an undo entry and clears history (startup build, ticker change, load).
         const replaceLegs=value=>{setHistory([]);commitLegs(value);};
-        const undo=()=>{if(history.length){commitLegs(history[history.length-1]);setHistory(history.slice(0,-1));setStrategyType(StrategyTemplate.Custom);}};
+        // AR58: redo is valid only while the legs are exactly what the last undo/redo produced; any other
+        // change (an edit, a load, a rebuild) leaves the redo stack stale, and it is dropped.
+        const [future,setFuture]=useState([]);const futureBase=useRef(null);
+        const undo=()=>{const r=undoStep({past:history,present:rawLegsRef.current,future:rawLegsRef.current===futureBase.current?future:[]});if(!r)return;
+          setHistory(r.past);setFuture(r.future);commitLegs(r.present);futureBase.current=r.present;setStrategyType(StrategyTemplate.Custom);};
+        const canRedo=future.length>0&&rawLegs===futureBase.current;
+        const redo=()=>{if(!canRedo){setFuture([]);return;}const r=redoStep({past:history,present:rawLegsRef.current,future});
+          setHistory(r.past);setFuture(r.future);commitLegs(r.present);futureBase.current=r.present;setStrategyType(StrategyTemplate.Custom);};
         const [compareSnapshot,setCompareSnapshot]=useState(null);
+        const [panelsOpen] = useState(startPanelsOpen);
+        const [recentTickers, setRecentTickers] = useState([]);
+        const [clock, setClock] = useState(() => Date.now());
+        useEffect(() => { const t = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(t); }, []);
+        useEffect(() => {
+          let restore = null;
+          const before = () => { restore = openDetailsForPrint(document); };
+          const after = () => { restore?.(); restore = null; };
+          window.addEventListener('beforeprint', before); window.addEventListener('afterprint', after);
+          return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
+        }, []);
+        const [installOffer, setInstallOffer] = useState(null);
+        useEffect(() => {
+          const offer = e => { e.preventDefault(); setInstallOffer(e); };
+          const done = () => setInstallOffer(null);
+          window.addEventListener('beforeinstallprompt', offer); window.addEventListener('appinstalled', done);
+          return () => { window.removeEventListener('beforeinstallprompt', offer); window.removeEventListener('appinstalled', done); };
+        }, []);
+        // AR33: keyboard shortcuts (see SHORTCUTS).
+        useEffect(()=>{
+          const onKey=e=>{
+            const a=shortcutFor(e);if(!a)return;
+            e.preventDefault();
+            if(a.type==='focus')document.querySelector('[aria-label="Ticker to fetch"]')?.focus();
+            else if(a.type==='jump')document.getElementById(a.target)?.scrollIntoView({behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'),block:'start'});
+            else setDialog({title:'Keyboard shortcuts',message:SHORTCUTS.map(([k,d])=>`${k}  —  ${d}`).join('\n'),confirmLabel:'OK',infoOnly:true,onOk:()=>{}});
+          };
+          window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
+        },[]);
         // AR21: Ctrl+Z / Cmd+Z undoes a leg edit, except inside fields and dialogs, where the
         // browser's own text undo applies.
         const undoRef=useRef(undo);undoRef.current=undo;
@@ -2208,6 +3012,17 @@
           window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
         },[]);
         const [strategyType, setStrategyType] = useState(StrategyTemplate.Custom);
+        // AR58: Ctrl+Y or Ctrl+Shift+Z (Cmd on Mac) redoes, outside fields and dialogs like AR21.
+        const redoRef=useRef(redo);redoRef.current=redo;
+        useEffect(()=>{
+          const onKey=e=>{
+            const k=String(e.key).toLowerCase();
+            if(!(e.ctrlKey||e.metaKey)||e.altKey||!((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey)))return;
+            if(e.target?.closest?.('input,textarea,select,[contenteditable="true"],[role="dialog"]'))return;
+            e.preventDefault();redoRef.current();
+          };
+          window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
+        },[]);
         const [isLoading, setIsLoading] = useState(false);
         const [generatedCode, setGeneratedCode] = useState('');
         const [showCode, setShowCode] = useState(false);
@@ -2312,6 +3127,27 @@
           const L = (partial) => ({ id: id(), contracts: 1, iv: currentIv, premiumSource:'Theoretical model', ...partial });
 
           switch (type) {
+            // AR70: Long Put used to fall through to the default (a long call).
+            case StrategyTemplate.LongPut:
+              newLegs.push(L({ type: OptionType.Put, action: ActionType.Buy, strike: s(stockPrice), expiry: dte, price: getPrice(s(stockPrice), dte, OptionType.Put) }));
+              break;
+            case StrategyTemplate.Collar:
+              newLegs.push(
+                L({ type: OptionType.Stock, action: ActionType.Buy, strike: 0, expiry: 0, price: stockPrice, iv: 0, ...spotProvenance() }),
+                L({ type: OptionType.Put, action: ActionType.Buy, strike: s(stockPrice * 0.95), expiry: dte, price: getPrice(s(stockPrice * 0.95), dte, OptionType.Put) }),
+                L({ type: OptionType.Call, action: ActionType.Sell, strike: s(stockPrice * 1.05), expiry: dte, price: getPrice(s(stockPrice * 1.05), dte, OptionType.Call) })
+              );
+              break;
+            case StrategyTemplate.CashSecuredPut:
+              newLegs.push(L({ type: OptionType.Put, action: ActionType.Sell, strike: s(stockPrice * 0.95), expiry: dte, price: getPrice(s(stockPrice * 0.95), dte, OptionType.Put) }));
+              break;
+            case StrategyTemplate.ButterflyCall:
+              newLegs.push(
+                L({ type: OptionType.Call, action: ActionType.Buy, strike: s(stockPrice * 0.95), expiry: dte, price: getPrice(s(stockPrice * 0.95), dte, OptionType.Call) }),
+                L({ type: OptionType.Call, action: ActionType.Sell, strike: s(stockPrice), expiry: dte, price: getPrice(s(stockPrice), dte, OptionType.Call), contracts: 2 }),
+                L({ type: OptionType.Call, action: ActionType.Buy, strike: s(stockPrice * 1.05), expiry: dte, price: getPrice(s(stockPrice * 1.05), dte, OptionType.Call) })
+              );
+              break;
             case StrategyTemplate.CoveredCall:
               newLegs.push(
                 L({ type: OptionType.Stock, action: ActionType.Buy, strike: 0, expiry: 0, price: stockPrice, iv: 0, ...spotProvenance() }),
@@ -2524,12 +3360,19 @@
 
         // --- Initial auto-load: free live data for SPY, then build the demo at real prices ---
         useEffect(() => {
+          // AR25: a share link opens that strategy instead of the SPY demo, and no quote is fetched until asked.
+          let shared = null;
+          try { shared = decodeShareHash(window.location.hash); } catch (e) { alert(`Share link rejected: ${e.message}`); }
+          if (shared) { loadSavedStrategy(shared); setUnderlyingSource('Shared link (prices as sent; refresh to load live data)'); return; }
           // S5: the placeholder build at $450 is not an undoable edit either.
           applyStrategy(StrategyTemplate.IronCondor, 450, 20).then(() => setHistory([]));
           handleYahooFetch('SPY', { rebuild: true, template: StrategyTemplate.IronCondor });
           // eslint-disable-next-line react-hooks/exhaustive-deps
         }, []);
 
+        // AR38: market is replaced only by a successful live load, together with the symbol it belongs to.
+        useEffect(() => { if (market) setRecentTickers(r => pushRecent(r, symbol)); }, [market]);
+        const age = market ? quoteAge(market.quoteTimestamp, clock) : null; // eslint-disable-line react-hooks/exhaustive-deps
         // --- STEP 4, 6, 3 — Governed fetch flow ---
         const handleFetchData = async () => {
           if (!externalCallsEnabled) {
@@ -2639,6 +3482,17 @@
           });
         };
 
+        // AR25: copy a link that reopens this exact strategy (legs, entry prices, assumptions).
+        const shareStrategy = async () => {
+          const at = Date.now();
+          const record = { name: `${strategyType} on ${symbol}`, symbol, timestamp: at, legs: stampExpiryDates(JSON.parse(JSON.stringify(legs)), at),
+            underlyingPrice: currentPrice, underlyingIv: iv, model };
+          try { validateStrategyImport(record); } catch (e) { alert(`Cannot share this strategy: ${e.message}.`); return; }
+          const url = window.location.href.split('#')[0] + encodeShareHash(record);
+          try { await navigator.clipboard.writeText(url); alert('Share link copied. Anyone who opens it sees these legs, entry prices and assumptions; nothing is uploaded.'); }
+          catch { setDialog({ title: 'Share link', message: 'Copy this link. It holds the whole strategy; nothing is uploaded.', input: true, initial: url, confirmLabel: 'Done', onOk: () => {} }); }
+        };
+
         const loadSavedStrategy = (saved) => {
           marketRef.current = null;
           setMarket(null);
@@ -2656,7 +3510,7 @@
           setLoadNotice(describeAging(aging, saved.timestamp));
           replaceLegs(aging.legs);setUnderlyingSource('Saved / imported underlying');
           setStrategyType(StrategyTemplate.Custom);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          window.scrollTo({ top: 0, behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth') });
         };
 
         const deleteSavedStrategy = (id) => {
@@ -2671,7 +3525,10 @@
         const importStrategy=async event=>{
           const file=event.target.files?.[0];event.target.value='';if(!file)return;
           try{if(file.size>1024*1024)throw Error('File exceeds 1 MB');
-            const saved=validateStrategyImport(JSON.parse(await file.text()));loadSavedStrategy(saved);
+            const text=await file.text();
+            if(Array.isArray(JSON.parse(text))){const r=mergeBackup(savedStrategies,text);if(!r.added&&!r.duplicates)throw Error('No valid strategies in this backup');
+              setSavedStrategies(r.list);alert(`Restored ${r.added} saved ${r.added===1?'strategy':'strategies'}${r.duplicates?`; ${r.duplicates} already saved`:''}${r.rejected?`; ${r.rejected} invalid and skipped`:''}.`);return;}
+            const saved=validateStrategyImport(JSON.parse(text));loadSavedStrategy(saved);
           }catch(e){alert(`Import rejected: ${e.message}`);}
         };
         // Reference P/L at spot (used for code verification)
@@ -2683,7 +3540,7 @@
         }, [legs, currentPrice]);
 
         return (
-          <div className="min-h-screen bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
+          <div className="min-h-screen pb-20 lg:pb-0 bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
             {/* M3: sticky only from md up; on phones the ~140px header would cover a sixth of the screen. */}
             <header className="border-b border-gray-800 bg-tasty-dark p-4 md:sticky md:top-0 z-40 shadow-md">
               <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
@@ -2700,6 +3557,7 @@
                     <span className="md:hidden text-xs font-mono text-gray-400" aria-label="Current underlying price">
                       {symbol} <span className="text-tasty-accent font-bold">{formatCurrency(currentPrice)}</span>
                       {marketError ? <span className="text-red-400"> · data error</span> : null}
+                      {!marketError && age && <span data-testid="quote-age" className={age.stale ? 'text-amber-300' : 'text-gray-500'}> · {age.text}</span>}
                     </span>
                   </div>
                 </div>
@@ -2748,7 +3606,7 @@
                   </button>
                   <div className="hidden md:flex flex-col text-xs text-right">
                     <span className="text-gray-400">{market && market.name ? `${symbol} · ${market.name}` : 'Price'}</span>
-                    <span className="font-mono text-tasty-accent text-lg">{formatCurrency(currentPrice)}</span>
+                    <span className="font-mono text-tasty-accent text-lg">{formatCurrency(currentPrice)}{!marketError && age && <span className={`ml-1 text-[10px] ${age.stale ? 'text-amber-300' : 'text-gray-500'}`} title="Age of the underlying quote">{age.text}</span>}</span>
                     <span className="text-[10px] text-gray-500 font-mono">
                       {marketError
                         ? <span className="text-red-400">data error</span>
@@ -2767,6 +3625,14 @@
 
             <CharterBanner onOpen={() => setGovernanceOpen(true)} />
 
+            {recentTickers.some(t => t !== symbol) && (
+              <nav aria-label="Recent tickers" className="max-w-7xl mx-auto px-4 md:px-6 pt-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-gray-400">Recent:</span>
+                {recentTickers.filter(t => t !== symbol).map(t => <button key={t} type="button" disabled={marketLoading || isLoading} onClick={() => handleYahooFetch(t)}
+                  title={`Load ${t} (live quote through the relays)`} className="tap-28 px-2.5 py-1 rounded-full bg-gray-800 hover:bg-gray-700 border border-gray-600 font-mono text-gray-100 disabled:opacity-40">{t}</button>)}
+              </nav>
+            )}
+            <p className="print-only max-w-7xl mx-auto px-6 pt-4 text-xs text-gray-300">{printHeading(symbol, currentPrice, market?.source || underlyingSource)}</p>
             <main className="max-w-7xl mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-5 space-y-6">
                 <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
@@ -2777,21 +3643,26 @@
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
+                  {TEMPLATE_INFO[strategyType] && <p data-testid="template-info" className="text-xs text-gray-300 mt-2">{TEMPLATE_INFO[strategyType]}</p>}
                 </div>
 
-                <section className="lab-panel text-xs space-y-2" aria-label="Data provenance"><p className="lab-kicker">Active strategy · {symbol}</p>
+                <section className="lab-panel text-xs" aria-label="Data provenance"><details open={panelsOpen} className="group space-y-2"><summary className="cursor-pointer list-none flex flex-wrap items-baseline justify-between gap-x-3"><span className="lab-kicker">Active strategy · {symbol}</span><span className="text-gray-400 group-open:hidden">{market?.source || underlyingSource} ▸</span></summary>
                   <p>Underlying source: {market?.source || underlyingSource}</p>
                   <p>Quote timestamp: {formatStamp(market?.quoteTimestamp) || 'Unavailable'}</p>
                   <p>Reported delay: {market?.delay!=null ? `${market.delay} minutes` : 'Unknown — do not assume real time'}</p>
                   <p>Retrieved: {formatStamp(market?.fetchedAt) || 'No active feed'}</p>
-                  <p>Chain timestamp: {formatStamp(market?.asOf) || 'Unavailable'} · CBOE delayed feed, sent as US Eastern time and shown here in your time zone; relayed values require verification.</p>
+                  <p>Chain timestamp: {formatStamp(market?.asOf) || 'Unavailable'} · CBOE delayed feed, sent as US Eastern time and shown here in your time zone; relayed values require verification.</p></details>
                   {loadNotice && <p className="text-amber-300" role="status">{loadNotice}</p>}
                   {draftSymbol!==symbol && <p className="text-amber-300">Ticker {draftSymbol || '(empty)'} is not active until a successful fetch. Current legs remain {symbol}.</p>}
                 </section>
-                <section className="lab-panel"><p className="lab-kicker">Shared pricing & costs</p><div className="grid grid-cols-2 gap-3 mt-3">
+                <section className="lab-panel" aria-label="Shared pricing and costs"><details open={panelsOpen} className="group"><summary className="cursor-pointer list-none flex flex-wrap items-baseline justify-between gap-x-3"><span className="lab-kicker">Shared pricing & costs</span><span className="text-xs text-gray-400 group-open:hidden">{pricingGist(model)} ▸</span></summary><div className="grid grid-cols-2 gap-3 mt-3">
                   {[['rate','Annual interest %',100,-10,100],['dividend','Annual dividend yield %',100,0,100],['commission','Option commission $ / contract / side',1,0,100],['stockCommission','Stock commission $ / share / side',1,0,10],['slippage','Slippage $ / share / side',1,0,100]].map(([key,label,scale,min,max])=><label key={key} className="text-xs text-gray-300">{label}<NumberField aria-label={label} invalidHint={`Enter a number from ${min} to ${max}`} value={Number((model[key]*scale).toFixed(6))} onCommit={raw=>{const value=Number(raw);if(!(Number.isFinite(value)&&value>=min&&value<=max))return false;setModel(m=>({...m,[key]:value/scale}));setCodeVerified(false);}} className="block w-full mt-1 p-2 rounded bg-gray-900 border border-gray-600"/></label>)}
-                </div><p className="text-xs text-gray-400 mt-3">Continuous dividend yield affects option valuation; stock dividend cashflows are excluded. P/L subtracts entry + closing commissions and slippage, including at expiry. Entry premiums stay fixed when assumptions change. Entry debit/credit excludes fees. Generated code must be checked against these assumptions.</p></section>
-                <div className="flex flex-wrap gap-3"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo leg edit</button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import strategy JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
+                </div><p className="text-xs text-gray-400 mt-3">Continuous dividend yield affects option valuation; stock dividend cashflows are excluded. P/L subtracts entry + closing commissions and slippage, including at expiry. Entry premiums stay fixed when assumptions change. Entry debit/credit excludes fees. Generated code must be checked against these assumptions.</p></details></section>
+                <div id="legs-section" className="flex flex-wrap gap-2 sm:gap-3 scroll-mt-4 text-sm sm:text-base"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" aria-label="Undo leg edit" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo<span className="hidden sm:inline"> leg edit</span></button><button type="button" onClick={redo} disabled={!canRedo} title="Redo leg edit (Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Redo</button>{installOffer && <button type="button" onClick={async () => { const r = await runInstallPrompt(installOffer); setInstallOffer(null); if (r === 'installed') alert('Installed. Open Color Lab from your home screen or app list; it also works offline.'); }} title="Install as an app (works offline)" className="px-3 py-2 rounded bg-teal-800">Install app</button>}<button type="button" onClick={() => window.print()} title="Print this analysis or save it as a PDF" className="px-3 py-2 rounded bg-slate-700">Print / PDF</button><button type="button" disabled={!legs.length} title="Copy a plain-text summary for notes or chat" className="px-3 py-2 rounded bg-slate-700 disabled:opacity-40" onClick={async () => {
+                  const sm = calculateStrategyMetrics(legs), sg = getStrategyGreeks(legs, currentPrice);
+                  const text = strategySummaryText({ name: strategyType, symbol, spot: currentPrice, source: market?.source || underlyingSource, legs, metrics: sm, greeks: sg, beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs), pace: thetaPace(sg.theta, sm.maxProfit) });
+                  try { await navigator.clipboard.writeText(text); alert('Summary copied.'); } catch { setDialog({ title: 'Strategy summary', message: text, confirmLabel: 'Done', infoOnly: true, onOk: () => {} }); }
+                }}>Copy summary</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" aria-label="Copy share link" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40"><span className="hidden sm:inline">Copy share link</span><span className="sm:hidden">Share link</span></button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import<span className="hidden sm:inline"> strategy</span> JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
                 <StrategyBuilder legs={legs} setLegs={(next) => { setLegs(next); setStrategyType(StrategyTemplate.Custom); }} stockPrice={currentPrice}
                   onDeltaHedge={handleDeltaHedge} onSave={saveCurrentStrategy}
                   onSyncChain={syncLegsToChain}
@@ -2828,16 +3699,21 @@
                     <button type="button" onClick={() => setStorageNotice(null)} className="text-amber-300 hover:text-white" aria-label="Dismiss storage notice">&times;</button>
                   </div>
                 )}
-                <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy}
-                  onDelete={deleteSavedStrategy} persist={persistStrategies} />
+                <SavedStrategies strategies={savedStrategies} onLoad={loadSavedStrategy} symbol={symbol} spot={currentPrice}
+                  onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved)); document.getElementById('compare-section')?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' }); }}
+                  onDelete={deleteSavedStrategy} persist={persistStrategies}
+                  onNote={saved => setDialog({ title: 'Thesis note', message: `Why this trade, exit plan, what would change your mind (${saved.name}). Up to 280 characters; leave empty to remove.`, input: true, initial: saved.note || '', confirmLabel: 'Save note',
+                    validate: v => (v.length > 280 ? `Keep it to 280 characters (now ${v.length}).` : null),
+                    onOk: v => setSavedStrategies(prev => prev.map(s => { if (s.id !== saved.id) return s; const { note, ...rest } = s; const t = v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim(); return t ? { ...rest, note: t } : rest; })) })} />
               </div>
 
               <div className="lg:col-span-7 space-y-6">
-                <StrategySummary legs={legs} />
-                <ChartViz legs={legs} stockPrice={currentPrice} />
-                <StrategyGreeks legs={legs} stockPrice={currentPrice} />
-                <ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} />
-                <TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/>
+                <div id="chart-section" className="space-y-6 scroll-mt-4"><StrategySummary legs={legs} spot={currentPrice} />
+                <ChartViz legs={legs} stockPrice={currentPrice} /></div>
+                <StrategyGreeks legs={legs} stockPrice={currentPrice} symbol={symbol} />
+                <TimeDecayChart legs={legs} stockPrice={currentPrice} />
+                <div id="scenario-section" className="scroll-mt-4"><ScenarioLab legs={legs} stockPrice={currentPrice} meta={{ symbol, source: market?.source || underlyingSource, quoteTimestamp: market?.quoteTimestamp ?? null, model }} /></div>
+                <div id="compare-section" className="scroll-mt-4"><TradeComparison legs={legs} spot={currentPrice} symbol={symbol} snapshot={compareSnapshot} model={model} currentIv={iv} onCapture={()=>setCompareSnapshot({symbol,spot:currentPrice,legs:JSON.parse(JSON.stringify(legs))})}/></div>
                 <p className="text-xs text-gray-400">Probability analysis is intentionally unavailable pending independent validation of distribution assumptions and calendar behavior.</p>
 
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -2899,6 +3775,7 @@
                 )}
               </div>
             </main>
+            <MobileDock legs={legs} />
 
             {/* Governance & verification modals */}
             {dialog && <AppDialog key={dialog.title} spec={dialog} onClose={() => setDialog(null)} />}

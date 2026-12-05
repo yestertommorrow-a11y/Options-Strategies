@@ -727,6 +727,137 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
    still did not. Direct CORS attempts still log console errors by design (direct first, so no
    relay sees the ticker if CORS ever opens). results.tsv (untracked) has one row per experiment.
 
+   AUTORESEARCH ROUND 2 (2026-12-04, branch autoresearch/dec4): new functionality for laptop and
+   mobile, one feature and one new check per commit. Each was also tried in the browser pane
+   (desktop, and 375x812 mobile emulation where layout matters).
+   AR25 Copy share link: the strategy (legs, entry prices, assumptions) travels in the URL
+        fragment (#s=...), which browsers never send to the server. Opening a link validates it
+        exactly like an imported file and does not auto-fetch SPY. Tampered, oversized or
+        malformed links are rejected. Verified: link opened in a new load restored the same legs.
+   AR26 Payoff chart: violet +/-1 sigma expected-move band to first expiry (nearest legs' IV,
+        time and IV sliders applied) with P/L at both edges.
+   AR27 Mobile dock (below lg): max profit / max loss always visible, buttons jump to Legs,
+        Chart and Scenarios. Page gets bottom padding so nothing hides behind it.
+   AR28 Scenario Lab what-if calculator: price, days from now, IV change -> modeled P/L, per-leg
+        split, return on max risk (none when loss is unlimited), past-expiry note.
+   AR29 Whole-position tools: Size x2 / half (premiums kept; half only with even quantities),
+        shift every option strike one step (5 / 1 / 0.5 by spot) and reprice with the model.
+        All undoable.
+   AR30 Time-decay chart: P/L if spot holds from today to first expiry (today, next day, at
+        expiry), single series, crosshair tooltip.
+   AR31 Installable and offline: web manifest, icons, service worker. It caches only the app's
+        own files (network first) and the code-library hosts (cache first); quote, chain and
+        relay requests are never intercepted (tested with each relay URL). Verified: with the
+        local server stopped, a reload still rendered the app, chart and dock. Charter lists it.
+   AR32 Payoff chart PNG export with a caption (spot, T+days, IV shift, date); share sheet on
+        touch devices, download elsewhere. Fixed during testing: duplicate width/height
+        attributes made the wrapped SVG invalid (now covered by the check).
+   AR33 Keyboard shortcuts: / focuses the ticker, L / C / S jump to sections, ? lists them.
+        Ignored while typing, in dialogs or with Ctrl/Cmd/Alt.
+   AR34 Mobile: provenance and pricing panels start collapsed below lg with a one-line summary
+        (load and ticker warnings stay outside the collapsible part); open on laptops.
+   AR35 Time decay: the day a 50% of max profit target is reached if spot and IV hold
+        (interpolated, marked on the chart; none when unlimited or never reached).
+   AR36 Greeks by leg: expandable table; rows sum to the position totals.
+   AR37 What-if presets: -1 sigma / spot / +1 sigma at first expiry, and IV -10 tomorrow.
+   AR38 Recent tickers: one-tap chips for tickers that loaded live this session (memory only).
+        Verified live: SPY -> QQQ -> chip back to SPY.
+   AR39 Touch: a sideways swipe on the payoff chart moves time (8 px per day); vertical swipes
+        keep scrolling (touch-action: pan-y). Verified with synthetic touch events.
+   AR40 Summary: breakeven distance from spot in percent.
+   AR41 Trade comparison: A vs B P/L overlay across prices, same model as the table (checked at
+        -10/0/+10%). Colors #a855f7 / #10b981 pass the dataviz palette validator on the dark
+        surface; A is also dashed so identity is not color alone.
+   AR42 Print / PDF: heading with ticker, spot, source, time and a not-advice line; buttons,
+        dock and chips hidden; panels kept whole; collapsed panels opened for printing and closed
+        after. Verified with Edge --print-to-pdf: 7 pages, no buttons, pricing and provenance
+        content present.
+   AR43 Compact legs: one line per leg (tap to edit one at a time, Done to collapse), default on
+        small screens. A four-leg condor goes from 1322 px to 218 px tall at 375 px wide.
+   AR44 Whole-position tools: roll every option expiry -7d / +7d, repriced with the model;
+        absolute expiry dates move too; cannot roll below 1 day. Verified: 45d -> 52d, undo back.
+   AR45 Summary: max return on risk (e.g. 41.9% on $1,586.00 at risk); hidden when unlimited.
+   AR46 Saved strategies: "Compare as A" puts a saved strategy (aged to today, its saved spot
+        kept for the drift note) into Trade comparison against the builder.
+   AR47 "Install app" button when the browser offers installation (Chrome / Edge / Android);
+        used once. Verified with a synthetic beforeinstallprompt event.
+   AR48 "Copy summary": plain-text legs, max profit/loss, breakevens, Greeks, source and a
+        not-advice line (dialog fallback when the clipboard is blocked).
+   AR49 Scenario Lab move ranges ±5% / ±20% (default, unchanged grid) / ±40%; the CSV export
+        follows the grid on screen.
+   AR50 Payoff chart zoom presets: Auto (AR11 strategy-sized range) / ±10% / ±25% / ±50% of spot.
+   AR51 Saved strategies: thesis note (control characters folded, 280 characters max), kept
+        through localStorage and JSON import, never written into share links.
+   AR52 Whole position: "Risk budget $" sizes every leg (same ratio) to the largest whole size
+        whose modeled max loss fits; refuses unlimited-loss positions and fractional quantities.
+   AR53 Saved strategies filter (name, symbol or note; every word must match), with "N of M".
+   AR54 Greeks in plain words: share-equivalent delta, daily decay, vega per IV point and a
+        delta-gamma estimate for a typical one-day move (spot x nearest IV x sqrt(1/365)).
+   AR55 Whole position: Flip side (every Buy <-> Sell, entry prices kept; payoff mirrors).
+   AR56 Early assignment watch: short in-the-money options with under $0.10 time value or
+        5 days or less to expiry are listed under the whole-position tools.
+   AR57 Payoff chart: dotted 50% target / 50% stop lines and the spot prices where the
+        simulated curve reaches them (nearest each side of spot).
+   AR58 Redo for leg edits (button, Ctrl+Y / Ctrl+Shift+Z); redo is dropped after any other change.
+   AR59 Leg editor: calendar expiry date under DTE (recorded date, else today + DTE); weekend
+        dates flagged in amber.
+   AR60 "Use Fri" moves a weekend expiry to the Friday before; typing a DTE now clears a stale
+        recorded expiry date (before, the saved date could disagree with an edited DTE).
+   AR61 Leg editor: move leg up / down (undoable).
+   AR62 Payoff chart: optional "Stock, same delta" line (shares = position delta, through spot).
+   AR63 prefers-reduced-motion also turns off scripted smooth scrolling (dock, shortcuts, compare).
+   AR64 Mobile dock marks the section being read (aria-current). Note: scripted scrolls in a
+        hidden browser pane deliver scroll events late; verified with real wheel scrolling.
+   AR65 Payoff chart: breakevens over time (today, halfway, first expiry; modeled, IV unchanged).
+   AR66 Chart legend lists the optional series (same-delta stock, 50% target / stop); wraps.
+   AR67 Chart keys: [ ] step days passed, - = step the IV shift; the ? list shows them and redo.
+   AR68 Copy summary includes the breakevens-over-time line.
+   AR69 Scenario grid: sticky spot-move column when it scrolls sideways; today-at-spot outlined.
+   AR70 BUG FIX: the Long Put template built a long call (no case in the template switch).
+        Added Collar, Cash-Secured Put and Butterfly (Call) templates; a check now fails if any
+        template falls through to the default.
+   AR71 Template picker: one line per template (market view and risk shape; not advice).
+   AR72 Legs toolbar compact on phones (144 px -> 80 px at 375 px); full names stay as labels.
+   AR73 Whole-position tools fold on phones (178 px -> 32 px); the assignment watch stays out.
+   AR74 Greeks by leg: sticky leg column when the table scrolls sideways.
+   AR75 Saved strategies: sort by newest (unknown dates last), name (natural order) or symbol.
+   AR76 Saved strategies: "Back up all" downloads one JSON array; Import JSON restores it (each
+        entry validated like stored data; ids already saved are skipped, so restoring twice adds
+        nothing) and reports added / already saved / invalid counts.
+   AR77 Price check: entries more than 30% (and $0.20) away from the model at the leg's own IV,
+        or below intrinsic value, are listed as possible typos or stale quotes.
+   AR78 Payoff chart: Reset view button and the 0 key (today, IV unchanged, auto range,
+        overlays off); disabled when the view is already at its start.
+   AR79 Header: quote age next to the price ("4 min old"; amber after 20 minutes; refreshed
+        every 30 s). Unit-checked; not seen with a live quote because the free feeds were
+        blocked in the test browser during this round (the badge is hidden without a quote).
+   AR80 Saved strategies: modeled P/L now at the current spot for the ticker on screen (legs
+        aged to today as a load would, saved IVs and model). Verified: +$0.36 at $450 matches
+        the Scenario Lab "now" cell; -$239.15 after setting spot to $470.
+   AR81 Payoff chart: "$ P/L" / "% of risk" toggle; the y-axis and tooltip show P/L as a percent
+        of the modeled max loss (disabled when the loss is unlimited).
+   AR82 Payoff chart: the days slider shows the calendar date it points at (T+10 Days Dec 14).
+   AR83 What-if: the days field shows its calendar date too.
+   AR84 Payoff chart: text alternative (role img) with max profit / loss, breakevens, spot and
+        the simulated day and IV shift, for screen readers.
+   AR85 Scenario Lab: "$" / "% of risk" toggle for the grid cells (-$1,586 reads -100%); the CSV
+        stays in dollars.
+   AR86 Summary: net debit / credit at entry (Iron Condor demo: net credit $664.00 received).
+   AR87 Copy summary: the net debit / credit line after the legs.
+   AR88 Summary: modeled round-trip costs beside it ($0.65/contract x 4 legs x 2 sides = $5.20),
+        the same amount the P/L curve deducts.
+   AR89 Greeks in plain words: theta pace toward max profit (demo: 1.7% a day, 50% in ~30 days at
+        today's pace, if price and IV hold).
+   AR90 Saved strategies: sort by "P/L now" (best first; other tickers last, newest first).
+   AR91 Saved strategies: each card shows the entry debit / credit (Debit $1,400.00, Credit $664.00).
+   AR92 Payoff chart: the % key toggles $ P/L / % of risk (listed in the ? shortcuts; 11 entries).
+   AR93 Copy summary: the theta pace line after the Greeks.
+   ROUND 2 END (2026-12-04): AR25-AR93 all kept, none discarded; logic checks 165 -> 234, all
+        passing. Stopped at about 91-92% of the 5-hour window, estimated from pace: the last
+        reading was 86%, and later reads returned "unavailable". Every kept feature was checked in
+        the browser preview, except AR79 (live quotes are blocked there), which is unit-checked
+        only. Nothing pushed or merged; branch autoresearch/dec4.
+
 ======================================================================
 0. WHAT WAS RUN AND WHAT WAS NOT
 ======================================================================

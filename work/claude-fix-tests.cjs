@@ -184,11 +184,12 @@ test('S1 loadSavedStrategy applies the aged legs and sets the notice',()=>{const
 
 // ---- S5 (undo history) ----
 const legsSrc=slice('        const rawLegsRef=useRef','        const [compareSnapshot');
+const ar58Steps=slice('      // AR58: undo / redo as pure steps','      // AR47: keep the browser');
 const undoHarness=()=>{const ctx=vm.createContext({});const st={raw:[],history:[],type:null};
-  Object.assign(ctx,{useRef:v=>({current:v}),setRawLegs:v=>{st.raw=v},setCodeVerified:()=>{},setStrategyType:t=>{st.type=t},StrategyTemplate:{Custom:'Custom'},
+  Object.assign(ctx,{useRef:v=>({current:v}),useState:v=>[v,()=>{}],setFuture:()=>{},setRawLegs:v=>{st.raw=v},setCodeVerified:()=>{},setStrategyType:t=>{st.type=t},StrategyTemplate:{Custom:'Custom'},
     setHistory:v=>{st.history=typeof v==='function'?v(st.history):v;ctx.__h=st.history;}});
   // `history` is read from scope by undo(); keep it pointed at the latest state, as a re-render would.
-  vm.runInContext(`(function(){Object.defineProperty(globalThis,'history',{get:()=>globalThis.__h||[],configurable:true});${legsSrc};globalThis.api={setLegs,replaceLegs,undo};})()`,ctx);ctx.__h=[];return {api:ctx.api,st};};
+  vm.runInContext(`(function(){Object.defineProperty(globalThis,'history',{get:()=>globalThis.__h||[],configurable:true});${ar58Steps};${legsSrc};globalThis.api={setLegs,replaceLegs,undo};})()`,ctx);ctx.__h=[];return {api:ctx.api,st};};
 test('S5 a handler created once records the real previous legs (no stale closure)',()=>{const {api,st}=undoHarness();const handler=api.setLegs;
   handler(['A']);handler(['A','B']);assert.deepEqual(st.history,[[],['A']]);assert.deepEqual(st.raw,['A','B']);});
 test('S5 functional updates apply to current legs',()=>{const {api,st}=undoHarness();api.setLegs(p=>[...p,'x']);api.setLegs(p=>[...p,'y']);assert.deepEqual(st.raw,['x','y']);assert.equal(st.history.length,2);});
@@ -408,7 +409,8 @@ test('D1 export filenames contain only safe characters',()=>{const {safeFileName
   assert.equal(f('IC test 1/2 "Nov"'),'IC_test_1_2_Nov');assert.equal(f('BRK/B'),'BRK_B');assert.equal(f('^SPX'),'SPX');assert.equal(f('a:b*c?d<e>f|g\\h'),'a_b_c_d_e_f_g_h');
   assert.equal(f('..\\..\\evil'),'evil');assert.equal(f(''),'strategy');assert.equal(f('///'),'strategy');assert.equal(f(null,'symbol'),'symbol');assert.equal(f('x'.repeat(200)).length,80);
   for(const s of ['IC test 1/2 "Nov"','Café à 5%','../../x','CON:'])assert(/^[A-Za-z0-9._-]+$/.test(f(s)),s);
-  assert(html.includes("a.setAttribute('download', `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`);"));});
+  assert(html.includes("a.setAttribute('download', fileName || `${safeFileName(strategy.name)}_${safeFileName(strategy.symbol, 'symbol')}.json`);"));
+  assert(html.includes('exportToJSON(strategies, `color-lab-saved_${localDateStamp()}.json`)'),'backup name is fixed text plus a date');});
 test('D2 CSV without meta is unchanged; with meta it appends a traceable assumptions block',()=>{const {scenarioCSV,buildScenarioMatrix}=exportApi();
   const legs=[{...leg,model:{rate:.0425,dividend:.013,commission:.65,stockCommission:.005,slippage:.02}}];const m=buildScenarioMatrix(legs,600);
   const plain=scenarioCSV(m).split('\r\n');assert.equal(plain.length,8);
@@ -544,14 +546,14 @@ test('AR11 payoff chart range follows the strategy (strikes, 2-sigma move), clam
   assert.equal(r([L(405,{type:'Put'}),L(420.86,{type:'Put'}),L(479,{}),L(495,{})],450),0.2,'iron condor at 450');
   assert.equal(r([L(450,{expiry:1,iv:5})],450),0.1,'floor');assert.equal(r([L(900)],450),0.5,'cap');assert.equal(r([L(450,{iv:80,expiry:365})],450),0.5);
   assert.equal(r([{type:'Stock',strike:0,expiry:0,iv:0,price:450,contracts:1}],450),0.25,'stock only');assert.equal(r([],450),0.25);assert.equal(r([L(450)],0),0.25);
-  assert(html.includes('generatePayoffData(legs,spot,days,ivShift,chartRangePercent(legs,spot))'));});
+  assert(html.includes('generatePayoffData(legs,spot,days,ivShift,zoomRange(zoom,legs,spot))'));assert(html.includes("zoom === 'auto' ? chartRangePercent(legs, spot)"));});
 
 test('AR12 payoff header wraps as a row instead of squeezing the title and toggle into columns',()=>{
   assert(html.includes('<div className="flex flex-wrap justify-between items-center gap-2">\n                <h3 className="text-gray-400 text-sm font-mono uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">'));
   assert(html.includes('<label className="text-xs text-cyan-200 flex items-center gap-2 whitespace-nowrap"><input type="checkbox" checked={showLegs}'));});
 
 test('AR15 payoff lines are not animated, so they never lag behind the unanimated P/L fills',()=>{
-  const chart=slice('                <ComposedChart data={data}','                </ComposedChart>');
+  const chart=slice('                <ComposedChart data={plotData}','                </ComposedChart>');
   const series=chart.match(/<(Line|Area) [^\n]*\/>/g)||[];assert(series.length>=4,'series found');
   for(const s of series)assert(/isAnimationActive=\{false\}/.test(s),'animated series: '+s.slice(0,80));});
 
@@ -595,7 +597,572 @@ test('AR24 x-axis ticks use the same compact money format as the y-axis ($6,000,
   assert.equal(chartApi().axisCurrency(6000),'$6,000');assert.equal(chartApi().axisCurrency(540),'$540');
   const f=chartApi().axisCurrency;assert.deepEqual([-25000,-5000,0,5000,10000].map(v=>f(v,25000)),['-$25k','-$5k','$0','$5k','$10k'],'one unit per axis');
   assert.equal(f(2500000,2500000),'$2.5M');assert.equal(f(500000,2500000),'$0.5M');
-  assert(html.includes('tickFormatter={v => axisCurrency(v, Math.max(...yTicks.map(Math.abs)))}'));});
+  assert(html.includes('axisCurrency(v, Math.max(...yTicks.map(Math.abs)))'),'payoff y-axis keeps one unit per axis in dollar mode');});
+
+// ---- autoresearch dec4: new functionality ----
+const featureCtx=()=>{const ctx=baseContext();Object.assign(ctx,{TextEncoder,TextDecoder,btoa,atob});return ctx;};
+test('AR25 share link round-trips a strategy through the URL fragment and rejects tampering',()=>{
+  const ctx=featureCtx();const rec={name:'Iron Condor on SPY',symbol:'SPY',timestamp:Date.now()-1000,underlyingPrice:738.86,underlyingIv:20,
+    model:{rate:.05,dividend:.01,commission:.65,stockCommission:0,slippage:.01},
+    legs:[{type:'Put',action:'Buy',strike:664.97,expiry:45,expiryAt:Date.now()+45*864e5,iv:20,price:1.17,contracts:1},{type:'Call',action:'Sell',strike:775.8,expiry:45,expiryAt:null,iv:22.5,price:8.84,contracts:2}]};
+  ctx.rec=rec;const hash=vm.runInContext('encodeShareHash(rec)',ctx);assert(/^#s=[A-Za-z0-9_-]+$/.test(hash),'url-safe '+hash.slice(0,20));
+  ctx.h=hash;const back=vm.runInContext('decodeShareHash(h)',ctx);assert.equal(back.name,rec.name);assert.equal(back.symbol,'SPY');assert.equal(back.underlyingPrice,738.86);
+  assert.equal(back.model.commission,.65);assert.equal(back.legs.length,2);assert.equal(back.legs[1].contracts,2);assert.equal(back.legs[1].iv,22.5);assert.equal(back.legs[0].strike,664.97);
+  assert.equal(vm.runInContext('decodeShareHash("")',ctx),null);assert.equal(vm.runInContext('decodeShareHash("#section")',ctx),null);
+  assert.throws(()=>vm.runInContext('decodeShareHash("#s=@@@")',ctx),/damaged/);
+  ctx.bad='#s='+Buffer.from(JSON.stringify({...rec,symbol:'<script>'})).toString('base64url');assert.throws(()=>vm.runInContext('decodeShareHash(bad)',ctx),/Invalid symbol/);
+  ctx.big='#s='+'A'.repeat(20001);assert.throws(()=>vm.runInContext('decodeShareHash(big)',ctx),/too long/);
+  assert(html.includes('onClick={shareStrategy}'),'share button');assert(html.includes('decodeShareHash(window.location.hash)'),'opens shared links');});
+
+test('AR26 expected-move band: 1-sigma range to first expiry, P/L at its edges, hidden without options',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR26: one-standard-deviation','      const buildColorChartData')+';globalThis.em=expectedMoveRange;',ctx);
+  const call={type:'Call',action:'Buy',strike:100,expiry:365,iv:20,price:5,contracts:1};
+  const r=ctx.em([call],100);assert(Math.abs(r.move-20)<1e-9,'move '+r.move);assert.equal(r.lo,80);assert.equal(r.hi,120);
+  ctx.call=call;assert(Math.abs(r.plHi-vm.runInContext("calculateLegProfit(call,120,365,0)",ctx))<1e-9);assert(Math.abs(r.plLo-(-500))<1e-6,'max loss at low edge '+r.plLo);
+  const half=ctx.em([call],100,365-91.25);assert(Math.abs(half.move-10)<1e-9,'time slider shrinks the band');
+  assert(Math.abs(ctx.em([call],100,0,-10).move-10)<1e-9,'IV shift applies');
+  assert.equal(ctx.em([{...call,type:'Stock',expiry:0}],100),null);assert.equal(ctx.em([call],100,365),null);assert.equal(ctx.em([],100),null);
+  const far={...call,expiry:400,iv:90};assert(Math.abs(ctx.em([call,far],100).sigma-.2)<1e-12,'uses nearest-expiry legs');
+  assert(html.includes('<ReferenceArea x1={expMove.lo} x2={expMove.hi}'));assert(html.includes('data-testid="expected-move"'));});
+
+test('AR27 mobile dock: max profit / loss and jumps to every section it names, hidden on large screens',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const DOCK_SECTIONS','      const MobileDock')+';globalThis.dock={DOCK_SECTIONS,dockFigures};',ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.dock.dockFigures({maxProfit:1091,maxLoss:-2604}))),{profit:'$1,091.00',loss:'-$2,604.00'});
+  assert.equal(ctx.dock.dockFigures({maxProfit:'Unlimited',maxLoss:-500}).profit,'Unlimited');
+  for(const [id] of ctx.dock.DOCK_SECTIONS)assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1,'one target '+id);
+  assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} />'));
+  assert(html.includes('min-h-screen pb-20 lg:pb-0'),'content is not hidden behind the dock');});
+
+test('AR28 what-if: P/L at a target price/day/IV, per-leg split, return on max risk',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR28: P/L at one target','      const ScenarioLab')+';globalThis.wi={whatIf,legLabel};',ctx);
+  const legs=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:1},{type:'Call',action:'Sell',strike:110,expiry:30,iv:20,price:1,contracts:1}];
+  const r=ctx.wi.whatIf(legs,120,30);assert(Math.abs(r.pl-800)<1e-6,'debit spread max gain '+r.pl);assert(Math.abs(r.perLeg[0]-1700)<1e-6&&Math.abs(r.perLeg[1]+900)<1e-6);
+  assert(Math.abs(r.returnOnRisk-4)<1e-6,'800 on 200 risk '+r.returnOnRisk);assert.equal(r.pastExpiry,false);assert.equal(ctx.wi.whatIf(legs,120,31).pastExpiry,true);
+  const early=ctx.wi.whatIf(legs,105,10,5),later=ctx.wi.whatIf(legs,105,10,0);assert(early.pl!==later.pl,'IV shift changes P/L before expiry');
+  assert.equal(ctx.wi.whatIf(legs,0,5),null);assert.equal(ctx.wi.whatIf(legs,100,-1),null);assert.equal(ctx.wi.whatIf([],100,0),null);assert.equal(ctx.wi.whatIf(legs,100,NaN),null);
+  assert.equal(ctx.wi.whatIf([{...legs[1]}],100,0).returnOnRisk,null,'naked short call: unlimited loss, no ratio');
+  assert.equal(ctx.wi.legLabel(legs[0]),'Buy 1 Call 100 · 30d');
+  assert(html.includes('{legs.length > 0 && <WhatIfPanel legs={legs} stockPrice={stockPrice} />}'));assert(html.includes('aria-label="What-if days from now" inputMode="numeric"'),'mobile numeric keypad');});
+
+test('AR29 whole-position tools: size x2 / half keep premiums; strike shift moves every option and reprices',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR29: whole-position edits','      const StrategyBuilder')+';globalThis.pos={strikeStep,canHalve,scaleLegs,canShift,shiftStrikes};',ctx);const P=ctx.pos;
+  const legs=[{id:'a',type:'Put',action:'Buy',strike:405,expiry:45,iv:20,price:.71,contracts:2,premiumSource:'CBOE'},{id:'b',type:'Call',action:'Sell',strike:472.5,expiry:45,iv:20,price:5.38,contracts:4},{id:'s',type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:450,contracts:1}];
+  const d=P.scaleLegs(legs,2);assert.deepEqual(d.map(l=>l.contracts),[4,8,2]);assert.deepEqual(d.map(l=>l.price),legs.map(l=>l.price),'premiums kept');
+  assert.equal(P.canHalve(legs),false,'stock lot of 1 cannot halve');assert.equal(P.canHalve(legs.slice(0,2)),true);assert.deepEqual(P.scaleLegs(legs.slice(0,2),.5).map(l=>l.contracts),[1,2]);
+  assert.equal(P.strikeStep(738),5);assert.equal(P.strikeStep(150),1);assert.equal(P.strikeStep(12),.5);
+  const m={rate:.05,dividend:0};const up=P.shiftStrikes(legs,5,450,m);assert.deepEqual(up.map(l=>l.strike),[410,477.5,0]);assert.strictEqual(up[2],legs[2],'stock untouched');
+  ctx.m=m;assert.equal(up[0].price,parseFloat(vm.runInContext('calculateOptionPrice(450,410,45/365,.05,.2,"Put",0)',ctx).toFixed(2)));assert.equal(up[0].premiumSource,'Theoretical model');
+  assert(up[0].price>legs[0].price,'higher put strike costs more');
+  assert.equal(P.canShift([{type:'Put',strike:3}],-5),false);assert.equal(P.canShift([legs[2]],5),false);
+  assert(html.includes('aria-label="Adjust whole position"'));});
+
+test('AR30 time-decay curve: P/L at spot from today to first expiry, endpoints match the model',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR30: modeled P/L if','      const TimeDecayChart')+';globalThis.td=timeDecayCurve;',ctx);
+  const condor=[['Put','Buy',405,.71],['Put','Sell',427.5,3.57],['Call','Sell',472.5,5.38],['Call','Buy',495,.68]].map(([type,action,strike,price])=>({type,action,strike,price,expiry:45,iv:20,contracts:1}));
+  const c=ctx.td(condor,450);assert.equal(c.horizon,45);assert.equal(c.points.length,46);assert.equal(c.points[0].day,0);assert.equal(c.points[45].day,45);
+  ctx.legs=condor;const exp=vm.runInContext('legs.reduce((s,l)=>s+calculateLegProfit(l,450,45,0),0)',ctx);assert(Math.abs(c.atExpiry-exp)<1e-9);
+  assert(Math.abs(c.atExpiry-756)<1e-6,'condor keeps full credit at center '+c.atExpiry);assert(c.firstDay>0,'short premium earns theta');
+  for(let i=1;i<c.points.length;i++)assert(c.points[i].pl>=c.points[i-1].pl-1e-9,'monotone decay toward max profit');
+  const longCall=ctx.td([{type:'Call',action:'Buy',strike:450,price:10,expiry:120,iv:20,contracts:1}],450);assert.equal(longCall.points.length,61,'capped at 60 steps');assert(longCall.firstDay<0,'long option loses to theta');
+  assert.equal(ctx.td([{type:'Stock',action:'Buy',strike:0,price:450,expiry:0,iv:0,contracts:1}],450),null);
+  assert(html.includes('<TimeDecayChart legs={legs} stockPrice={currentPrice} />'));});
+
+test('AR31 installable + offline: manifest, icons, and a service worker that never touches quote or relay traffic',async()=>{
+  const man=JSON.parse(fs.readFileSync('outputs/manifest.webmanifest','utf8'));assert.equal(man.display,'standalone');assert.equal(man.start_url,'./optionstrat_color_lab.html');
+  for(const i of man.icons){assert(fs.existsSync('outputs/'+i.src),i.src);if(i.type==='image/png'){const b=fs.readFileSync('outputs/'+i.src);const [w,h]=i.sizes.split('x').map(Number);assert.equal(b.readUInt32BE(16),w);assert.equal(b.readUInt32BE(20),h);}}
+  for(const tag of ['<link rel="manifest" href="manifest.webmanifest" />','<link rel="apple-touch-icon" href="icon-192.png" />',"navigator.serviceWorker.register('sw.js')"])assert(html.includes(tag),tag);
+  const listeners={};const responded=[];const sw=vm.createContext({URL,Promise,self:{location:{origin:'https://u.github.io'},addEventListener:(n,f)=>{listeners[n]=f;},skipWaiting(){},clients:{claim(){}}},
+    caches:{open:async()=>({put(){}}),match:async()=>null,keys:async()=>[]},fetch:async()=>({ok:true,clone(){return this;}})});
+  vm.runInContext(fs.readFileSync('outputs/sw.js','utf8'),sw);
+  const hit=(url,method='GET')=>{let r=false;listeners.fetch({request:{url,method},respondWith:()=>{r=true;}});return r;};
+  assert(hit('https://u.github.io/Options-Strategies/outputs/optionstrat_color_lab.html'),'own page cached');assert(hit('https://esm.sh/recharts@3.5.1'),'libraries cached');
+  for(const u of ['https://r.jina.ai/https://query1.finance.yahoo.com/v8/finance/chart/SPY','https://api.allorigins.win/raw?url=x','https://api.codetabs.com/v1/proxy?quest=x','https://cdn.cboe.com/api/global/delayed_quotes/options/SPY.json','https://query1.finance.yahoo.com/v8/finance/chart/SPY'])assert(!hit(u),'never cached: '+u);
+  assert(!hit('https://u.github.io/x','POST'),'non-GET ignored');
+  assert(html.includes('never quotes, tickers or strategies'),'charter discloses offline storage');});
+
+test('AR32 chart PNG export: wrapped SVG has background, escaped caption and offset chart',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR32: chart image export','      const exportChartPng')+';globalThis.ex={xmlEscape,prepareChartSvg};',ctx);
+  const out=ctx.ex.prepareChartSvg('<svg class="recharts-surface" width="600" height="400"><path d="M0 0"/></svg>',600,400,'SPY <payoff> & "T+0"');
+  assert(out.startsWith('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="448"'));assert(out.includes('<rect width="100%" height="100%" fill="#0b1220"/>'));
+  assert(out.includes('SPY &lt;payoff&gt; &amp; &quot;T+0&quot;'),'caption escaped');assert(out.includes('<svg x="0" y="36" width="600" height="400" class="recharts-surface">'),'chart offset below caption, size attributes not duplicated');
+  const tag=out.slice(out.indexOf('<svg x='),out.indexOf('>',out.indexOf('<svg x=')));for(const at of ['width','height'])assert.equal((tag.match(new RegExp(' '+at+'=','g'))||[]).length,1,'one '+at);
+  assert.equal((out.match(/<svg/g)||[]).length,2);assert(out.endsWith('</svg></svg>'));
+  assert(html.includes('aria-label="Save chart as PNG"'));assert(html.includes("matchMedia('(pointer: coarse)')"),'share sheet only on touch devices');});
+
+test('AR33 keyboard shortcuts: / ? L C S map to actions; ignored while typing, in dialogs or with modifiers',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.sc={SHORTCUTS,shortcutFor};',ctx);const f=ctx.sc.shortcutFor;
+  const body={closest:()=>null},field={closest:sel=>sel.includes('input')?{}:null};
+  const ev=(key,o={})=>JSON.parse(JSON.stringify(f({key,target:body,...o})));
+  assert.deepEqual(ev('/'),{type:'focus',target:'ticker'});assert.deepEqual(ev('?',{shiftKey:true}),{type:'help'});
+  assert.deepEqual(ev('c'),{type:'jump',target:'chart-section'});assert.deepEqual(ev('L'),{type:'jump',target:'legs-section'});assert.deepEqual(ev('s'),{type:'jump',target:'scenario-section'});
+  assert.equal(f({key:'c',target:field}),null,'typing a c into a field');assert.equal(f({key:'s',ctrlKey:true,target:body}),null,'Ctrl+S left to the browser');
+  assert.equal(f({key:'S',shiftKey:true,target:body}),null);assert.equal(f({key:'x',target:body}),null);
+  for(const [,id] of [[0,'legs-section'],[0,'chart-section'],[0,'scenario-section']])assert(html.includes(`id="${id}"`),id);
+  assert.equal(ctx.sc.SHORTCUTS.length,11);assert(html.includes('const a=shortcutFor(e);if(!a)return;'));});
+
+test('AR34 provenance and pricing panels collapse on small screens with a one-line gist; warnings stay visible',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR34: on phones','      const MobileDock')+';globalThis.pn={startPanelsOpen,pricingGist};',ctx);
+  assert.equal(ctx.pn.pricingGist({rate:.05,dividend:.0125,commission:.65,slippage:0}),'5% rate · 1.25% yield · $0.65/contract · $0.00 slippage');
+  assert.equal(ctx.pn.startPanelsOpen(),true,'no window: open (server render / tests)');
+  ctx.window={matchMedia:q=>({matches:q==='(min-width: 1024px)'&&ctx.wide})};ctx.wide=false;assert.equal(ctx.pn.startPanelsOpen(),false,'phone starts collapsed');ctx.wide=true;assert.equal(ctx.pn.startPanelsOpen(),true,'laptop starts open');
+  assert.equal((html.match(/<details open=\{panelsOpen\}/g)||[]).length,2);
+  const prov=html.slice(html.indexOf('aria-label="Data provenance"'),html.indexOf('aria-label="Shared pricing and costs"'));
+  assert(prov.indexOf('</details>')<prov.indexOf('{loadNotice &&'),'load notice is outside the collapsible part');assert(prov.indexOf('</details>')<prov.indexOf('{draftSymbol!==symbol'),'ticker warning stays visible');});
+
+test('AR35 50% profit target day: interpolated on the time-decay curve; none for unlimited or unreached',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR30: modeled P/L if','      const TimeDecayChart')+';globalThis.pt={timeDecayCurve,profitTargetDay};',ctx);
+  const curve={points:[{day:0,pl:0},{day:10,pl:100},{day:20,pl:300}]};
+  assert.equal(ctx.pt.profitTargetDay(curve,400).day,15,'200 is halfway between day 10 and 20');assert.equal(ctx.pt.profitTargetDay(curve,400).goal,200);
+  assert.equal(ctx.pt.profitTargetDay(curve,1000),null,'never reached');assert.equal(ctx.pt.profitTargetDay(curve,'Unlimited'),null);assert.equal(ctx.pt.profitTargetDay(null,400),null);
+  assert.equal(ctx.pt.profitTargetDay({points:[{day:0,pl:300}]},400).day,0);
+  const condor=[['Put','Buy',405,.71],['Put','Sell',427.5,3.57],['Call','Sell',472.5,5.38],['Call','Buy',495,.68]].map(([type,action,strike,price])=>({type,action,strike,price,expiry:45,iv:20,contracts:1}));
+  const c=ctx.pt.timeDecayCurve(condor,450);const r=ctx.pt.profitTargetDay(c,756);assert(r.day>15&&r.day<40,'condor reaches 50% mid-life: '+r.day);
+  ctx.legs=condor;ctx.d=r.day;const at=vm.runInContext('legs.reduce((s,l)=>s+calculateLegProfit(l,450,d,0),0)',ctx);assert(Math.abs(at-378)<8,'P/L at that day is about 378: '+at);
+  assert(html.includes('data-testid="profit-target"'));});
+
+test('AR36 Greeks by leg: rows sum to the position totals; stock delta is 100 per lot; short legs flip sign',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR36: each leg','      const StrategyGreeks')+';globalThis.lg=legGreeks;',ctx);
+  const legs=[{type:'Put',action:'Buy',strike:405,expiry:45,iv:20,price:.71,contracts:1},{type:'Call',action:'Sell',strike:472.5,expiry:45,iv:22,price:5.38,contracts:2},{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:450,contracts:1}];
+  ctx.legs=legs;const rows=ctx.lg(legs,450),tot=vm.runInContext('getStrategyGreeks(legs,450)',ctx);
+  for(const k of ['delta','gamma','theta','vega'])assert(Math.abs(rows.reduce((s,r)=>s+r[k],0)-tot[k])<1e-9,k);
+  assert(Math.abs(rows[2].delta-100)<1e-9,'stock lot delta 100: '+rows[2].delta);assert(rows[1].delta<0&&rows[1].theta>0,'short call: negative delta, positive theta');
+  assert(html.includes('aria-label="Greeks by leg"'));assert(html.includes('{legs.length > 1 && <details'));});
+
+test('AR37 what-if presets: expected-move edges and spot at expiry, IV crush tomorrow',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR26: one-standard-deviation','      const buildColorChartData')+slice('      // AR28: P/L at one target','      const ScenarioLab')+';globalThis.wp=whatIfPresets;',ctx);
+  const call={type:'Call',action:'Buy',strike:100,expiry:365,iv:20,price:5,contracts:1};
+  const p=JSON.parse(JSON.stringify(ctx.wp([call],100)));
+  assert.deepEqual(p,[{label:'−1σ at expiry',price:80,days:365,iv:0},{label:'Spot at expiry',price:100,days:365,iv:0},{label:'+1σ at expiry',price:120,days:365,iv:0},{label:'IV −10 tomorrow',price:100,days:1,iv:-10}]);
+  assert.equal(ctx.wp([{...call,expiry:.5}],100).some(x=>x.label==='IV −10 tomorrow'),false,'no crush preset when expiry is within a day');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.wp([{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1}],100))),[]);
+  assert(html.includes('aria-label="What-if presets"'));});
+
+test('AR38 recent tickers: newest first, de-duplicated, capped, valid symbols only, memory only',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR38: tickers that loaded','      // AR33: single-key shortcuts')+';globalThis.pr=pushRecent;',ctx);const P=(l,s)=>JSON.parse(JSON.stringify(ctx.pr(l,s)));
+  assert.deepEqual(P([],'SPY'),['SPY']);assert.deepEqual(P(['SPY','QQQ'],'QQQ'),['QQQ','SPY']);
+  assert.deepEqual(P(['A','B','C','D','E','F'],'G'),['G','A','B','C','D','E']);assert.deepEqual(P(['SPY'],'<x>'),['SPY']);assert.deepEqual(P(['SPY'],''),['SPY']);assert.deepEqual(P(['SPY'],'^SPX'),['^SPX','SPY']);
+  const app=html.slice(html.indexOf('      const App = () => {'));assert(!/localStorage[^;\n]*recent/i.test(app),'not persisted');
+  assert(html.includes('<nav aria-label="Recent tickers"'));assert(html.includes('onClick={() => handleYahooFetch(t)}'));});
+
+test('AR39 chart drag: mouse moves time and IV; touch swipe moves time only and keeps vertical scrolling',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR39: chart drag','      // AR32: chart image export')+';globalThis.dg=dragToScenario;',ctx);const D=(...a)=>JSON.parse(JSON.stringify(ctx.dg(...a)));
+  const st={startDays:5,startIv:0};
+  assert.deepEqual(D(st,150,100,{maxExpiry:45}),{days:15,iv:10},'mouse: 15px/day, 10px/IV point');
+  assert.deepEqual(D(st,80,300,{maxExpiry:45,touch:true}),{days:15,iv:0},'touch: 8px/day, IV unchanged');
+  assert.deepEqual(D(st,-1000,-1000,{maxExpiry:45}),{days:0,iv:-50});assert.deepEqual(D(st,5000,5000,{maxExpiry:45}),{days:45,iv:50});
+  assert.deepEqual(D(st,250,150,{maxExpiry:45,fullScreen:true}),{days:15,iv:10});
+  assert(html.includes("onTouchStart={handleTouchStart} onTouchMove={handleTouchMove}"));assert(html.includes("style={{ touchAction: 'pan-y' }}"),'vertical page scroll preserved');});
+
+test('AR40 breakeven distance from spot as a signed percentage',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR40: how far each breakeven','      const StrategySummary')+';globalThis.bd=breakevenDistance;',ctx);
+  assert.equal(ctx.bd(420.86,450),'−6.5%');assert.equal(ctx.bd(479.14,450),'+6.5%');assert.equal(ctx.bd(450,450),'+0.0%');
+  assert.equal(ctx.bd(100,0),null);assert.equal(ctx.bd(NaN,450),null);
+  assert(html.includes('<StrategySummary legs={legs} spot={currentPrice} />'));assert(html.includes('data-testid="breakeven-distance"'));});
+
+test('AR41 comparison overlay: A and B curves match the table model; range centred on spot',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const comparisonRows','      // AR41: A and B')+slice('      // AR41: A and B','      // L5: the common IV')+';globalThis.cc={comparisonCurve,comparisonRows,COMPARE_COLORS};',ctx);
+  const A=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:1}],B=[{type:'Put',action:'Sell',strike:100,expiry:30,iv:25,price:2.5,contracts:1}];
+  const m={rate:.05,dividend:0,commission:0,stockCommission:0,slippage:0};
+  const pts=ctx.cc.comparisonCurve(A,B,100,10,2,m,null,.1,20);assert.equal(pts.length,21);assert(Math.abs(pts[0].price-90)<1e-9&&Math.abs(pts[20].price-110)<1e-9&&Math.abs(pts[10].price-100)<1e-9);
+  const rows=ctx.cc.comparisonRows(A,B,100,10,2,m,null);for(const [i,r] of [[0,rows[0]],[10,rows[1]],[20,rows[2]]]){assert(Math.abs(pts[i].a-r.a)<1e-9&&Math.abs(pts[i].b-r.b)<1e-9,'matches table at '+r.price);assert(Math.abs(pts[i].diff-(r.b-r.a))<1e-9);}
+  const common=ctx.cc.comparisonCurve(A,B,100,10,0,m,30,.1,4);const own=ctx.cc.comparisonCurve(A,B,100,10,0,m,null,.1,4);assert(common[2].b!==own[2].b,'common IV option applies');
+  assert.equal(ctx.cc.comparisonCurve(A,B,0,0,0,m).length,0);assert.deepEqual(JSON.parse(JSON.stringify(ctx.cc.COMPARE_COLORS)),{a:'#a855f7',b:'#10b981'});
+  assert(html.includes('strokeDasharray="6 4"'),'A dashed: identity not by color alone');assert(html.includes('<ComparisonChart points={comparisonCurve('));});
+
+test('AR42 print / PDF: print styles hide controls and dock, keep panels whole; heading carries source and disclaimer',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR42: the line printed','      // AR38: tickers that loaded')+';globalThis.ph=printHeading;',ctx);
+  const h=ctx.ph('SPY',739.18,'Yahoo regular market quote',new Date(Date.UTC(2026,11,4)));assert(h.startsWith('SPY at $739.18 (Yahoo regular market quote) · printed '));assert(h.includes('not investment advice'));
+  const css=html.slice(html.indexOf('@media print {'),html.indexOf('.print-only { display: none; }'));
+  for(const sel of ['nav[aria-label="Strategy quick view"]','nav[aria-label="Recent tickers"]','break-inside: avoid','print-color-adjust: exact',' button,'])assert(css.includes(sel),sel);
+  const ds=[{open:false},{open:false}];
+  const restore=vm.runInContext('openDetailsForPrint',ctx)({querySelectorAll:()=>ds});assert(ds.every(d=>d.open),'opened for print');restore();assert(ds.every(d=>!d.open),'closed again after');
+  assert(html.includes("window.addEventListener('beforeprint', before)"));
+  assert(html.includes('onClick={() => window.print()}'));assert(html.includes('className="print-only'));});
+
+test('AR43 compact legs: one line per leg, tap to edit one at a time, starts compact on small screens',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR43: compact legs','      const StrategyBuilder')+';globalThis.cl=compactLegText;',ctx);
+  assert.equal(ctx.cl({action:'Sell',contracts:2,type:'Call',strike:472.5,expiry:45,price:5.38}),'SELL 2 Call 472.5 · 45d @ 5.38');
+  assert.equal(ctx.cl({action:'Buy',contracts:1,type:'Stock',strike:0,expiry:0,price:450}),'BUY 1 Stock @ 450');
+  assert(html.includes('const [compact, setCompact] = useState(() => !startPanelsOpen());'));assert(html.includes('if (compact && editing !== leg.id) return ('));
+  assert(html.includes('aria-pressed={compact}'));assert(html.includes('{compact && <button type="button" onClick={() => setEditing(null)}'));});
+
+test('AR44 roll expiries: every option leg moves by whole days, repriced; stock untouched; limits enforced',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR44: roll every option','      // AR43: compact legs')+';globalThis.re={canShiftExpiry,shiftExpiries};',ctx);
+  const at=Date.UTC(2027,0,15);const legs=[{type:'Put',action:'Sell',strike:440,expiry:30,expiryAt:at,iv:20,price:5,contracts:1,premiumSource:'CBOE'},{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:450,contracts:1}];
+  const m={rate:.05,dividend:0};const r=ctx.re.shiftExpiries(legs,7,450,m);assert.equal(r[0].expiry,37);assert.equal(r[0].expiryAt,at+7*864e5);assert.strictEqual(r[1],legs[1]);
+  ctx.m=m;assert.equal(r[0].price,parseFloat(vm.runInContext('calculateOptionPrice(450,440,37/365,.05,.2,"Put",0)',ctx).toFixed(2)));assert.equal(r[0].premiumSource,'Theoretical model');
+  assert(r[0].price>ctx.re.shiftExpiries(legs,-7,450,m)[0].price,'longer expiry costs more');
+  assert.equal(ctx.re.canShiftExpiry(legs,-7),true);assert.equal(ctx.re.canShiftExpiry([{...legs[0],expiry:5}],-7),false,'cannot roll into the past');assert.equal(ctx.re.canShiftExpiry([legs[1]],7),false,'stock only');
+  assert(html.includes('onClick={() => setLegs(shiftExpiries(legs, 7, stockPrice, model))}'));});
+
+test('AR45 return on risk: max profit over max loss, hidden when unlimited or riskless',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR45: max profit as a percentage','      const StrategySummary')+';globalThis.rr=returnOnRisk;',ctx);
+  const r=ctx.rr({maxProfit:664,maxLoss:-1586});assert(Math.abs(r.pct-41.866)<1e-2);assert.equal(r.atRisk,1586);
+  assert.equal(ctx.rr({maxProfit:'Unlimited',maxLoss:-500}),null);assert.equal(ctx.rr({maxProfit:500,maxLoss:'Unlimited'}),null);assert.equal(ctx.rr({maxProfit:500,maxLoss:0}),null);
+  assert(html.includes('data-testid="return-on-risk"'));});
+
+test('AR46 compare a saved strategy as A: aged to today, its saved spot kept for the drift note',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR46: a saved strategy becomes','      const SavedStrategies')+';globalThis.sf=snapshotFromSaved;',ctx);
+  const now=Date.UTC(2026,11,4),saved={name:'Condor',symbol:'SPY',underlyingPrice:700,timestamp:now-10*864e5,legs:[{type:'Put',action:'Sell',strike:650,expiry:40,expiryAt:now+30*864e5,iv:20,price:4,contracts:1}]};
+  const snap=ctx.sf(saved,now);assert.equal(snap.symbol,'SPY');assert.equal(snap.spot,700);assert.equal(snap.name,'Condor');
+  assert(Math.abs(snap.legs[0].expiry-30)<1e-6,'aged from 40 to 30 days: '+snap.legs[0].expiry);assert.notStrictEqual(snap.legs[0],saved.legs[0],'copied');assert.equal(saved.legs[0].expiry,40,'saved record untouched');
+  assert(html.includes('onCompare={saved => { setCompareSnapshot(snapshotFromSaved(saved));'));assert(html.includes('<div id="compare-section"'));});
+
+test('AR47 install button: shown only when the browser offers install; prompt used once; outcome reported',async()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR47: keep the browser','      // AR38: tickers that loaded')+';globalThis.ip=runInstallPrompt;',ctx);
+  let prompted=0;const offer=o=>({prompt:async()=>{prompted++;},userChoice:Promise.resolve({outcome:o})});
+  assert.equal(await ctx.ip(offer('accepted')),'installed');assert.equal(await ctx.ip(offer('dismissed')),'dismissed');assert.equal(prompted,2);
+  assert.equal(await ctx.ip(null),'unavailable');assert.equal(await ctx.ip({}),'unavailable');
+  assert(html.includes("window.addEventListener('beforeinstallprompt', offer)"));assert(html.includes('{installOffer && <button'));assert(html.includes('setInstallOffer(null);'),'one use');});
+
+test('AR48 copy summary: legs, figures, Greeks, source and a not-advice line as plain text',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const txt=ctx.st({name:'Iron Condor',symbol:'SPY',spot:739.18,source:'Yahoo regular market quote',at:new Date(Date.UTC(2026,11,4)),
+    legs:[{action:'Sell',contracts:1,type:'Call',strike:775,expiry:45,iv:20,price:8.84},{action:'Buy',contracts:1,type:'Stock',strike:0,expiry:0,iv:0,price:739.18}],
+    metrics:{maxProfit:1091,maxLoss:'Unlimited',breakevens:[691.01,786.71],approximate:false},greeks:{delta:-3.07,gamma:-.0062,theta:18.78,vega:-83.78}});
+  const lines=txt.split('\n');assert(lines[0].startsWith('Iron Condor on SPY at $739.18 (Yahoo regular market quote), '));
+  assert.equal(lines[1],'- Sell 1 Call 775 exp 45d (IV 20%) @ $8.84');assert.equal(lines[2],'- Buy 1 x 100 shares @ $739.18');
+  assert.equal(lines[3],'Max profit $1,091.00 · Max loss Unlimited · Breakevens $691.01, $786.71');assert.equal(lines[4],'Delta -3.07 · Gamma -0.0062 · Theta 18.78/day · Vega -83.78/IV pt');
+  assert(lines[5].includes('not investment advice'));assert(html.includes('>Copy summary</button>'));});
+
+test('AR49 scenario ranges: narrow / standard / wide grids; standard unchanged; CSV follows the shown grid',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR49: Scenario Lab move ranges','      const signedCurrency')+';globalThis.sr={SCENARIO_RANGES,buildScenarioMatrix};',ctx);
+  const legs=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:1}];
+  const def=ctx.sr.buildScenarioMatrix(legs,100),std=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.standard);
+  assert.deepEqual(def.rows.map(r=>r.move),[-.2,-.1,-.05,0,.05,.1,.2],'default grid unchanged');assert.deepEqual(JSON.parse(JSON.stringify(def)),JSON.parse(JSON.stringify(std)));
+  const w=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.wide);assert(Math.abs(w.rows[6].spot-140)<1e-9);const n=ctx.sr.buildScenarioMatrix(legs,100,ctx.sr.SCENARIO_RANGES.narrow);assert(Math.abs(n.rows[0].spot-95)<1e-9);
+  for(const k of ['narrow','standard','wide'])assert.equal(ctx.sr.SCENARIO_RANGES[k].length,7);
+  assert(html.includes('buildScenarioMatrix(legs, stockPrice, SCENARIO_RANGES[range])'));assert(html.includes('aria-label="Spot move range"'));});
+
+test('AR50 chart zoom presets: auto keeps the strategy-sized range; fixed presets set the price axis',()=>{
+  assert(html.includes("const CHART_ZOOMS = [['auto', 'Auto'], [0.1, '±10%'], [0.25, '±25%'], [0.5, '±50%']];"));
+  const ctx=featureCtx();vm.runInContext(slice('      const chartRangePercent','      // AR26: one-standard-deviation')+slice('      const zoomRange','      const buildColorChartData')+';globalThis.zr=zoomRange;globalThis.crp=chartRangePercent;',ctx);
+  const legs=[{type:'Call',strike:105,expiry:30,iv:20}];
+  assert.equal(ctx.zr('auto',legs,100),ctx.crp(legs,100));assert.equal(ctx.zr(0.1,legs,100),0.1);assert.equal(ctx.zr(0.5,legs,100),0.5);
+  assert.equal(ctx.zr('junk',legs,100),0.25,'bad value falls back');assert.equal(ctx.zr(5,legs,100),0.9,'clamped');
+  assert(html.includes('buildColorChartData(legs,stockPrice,simulatedDays,ivAdjustment,zoom)'));assert(html.includes('aria-label="Chart price range"'));});
+
+test('AR51 thesis notes: kept through storage/import, cleaned and capped; never put in share links',()=>{
+  const ctx=featureCtx();vm.runInContext('globalThis.n={validateStrategyImport,encodeShareHash,decodeShareHash};',ctx);
+  const base={symbol:'SPY',timestamp:Date.UTC(2026,11,4),underlyingPrice:700,underlyingIv:20,name:'Condor',legs:[{type:'Call',action:'Sell',strike:720,expiry:30,iv:20,price:5,contracts:1}]};
+  assert.equal(ctx.n.validateStrategyImport({...base,note:'  Range-bound\u0007into CPI\n'}).note,'Range-bound into CPI');
+  assert.equal(ctx.n.validateStrategyImport({...base,note:'x'.repeat(400)}).note.length,280);
+  assert(!('note' in ctx.n.validateStrategyImport({...base,note:'   '})));assert(!('note' in ctx.n.validateStrategyImport({...base,note:42})));
+  const back=ctx.n.decodeShareHash(ctx.n.encodeShareHash({...base,note:'private thesis'}));assert(!('note' in back),'share link excludes notes');
+  assert(html.includes('onNote={saved => setDialog('));assert(html.includes('data-testid="saved-note"'));});
+
+test('AR52 size to risk budget: keeps the leg ratio, largest whole size within budget, clear refusals',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR52: size the whole position','      const canShift = ')+';globalThis.sz=sizeToRisk;',ctx);
+  const metrics=legs=>({maxLoss:-legs.reduce((s,l)=>s+l.contracts*l.risk,0)});
+  const legs=[{id:'a',contracts:2,risk:150,type:'Put'},{id:'b',contracts:4,risk:50,type:'Call'}]; // loss 500, ratio 1:2, unit loss 250
+  const r=ctx.sz(legs,1000,metrics);assert.equal(r.units,4);assert.deepEqual(r.legs.map(l=>l.contracts),[4,8]);assert.equal(r.risk,1000);
+  assert.equal(ctx.sz(legs,999,metrics).units,3);assert(ctx.sz(legs,100,metrics).error.includes('$250.00'));
+  assert(ctx.sz(legs,1000,()=>({maxLoss:'Unlimited'})).error.includes('unlimited'));assert(ctx.sz([{contracts:1.5}],1000,metrics).error.includes('whole'));
+  assert(ctx.sz(legs,0,metrics).error);assert(ctx.sz([],1000,metrics).error);
+  // costs that are not linear: the re-check steps down until the modeled loss fits
+  const lumpy=l=>({maxLoss:-(l[0].contracts*100+(l[0].contracts>2?500:0))});assert.equal(ctx.sz([{contracts:1}],700,lumpy).units,2);
+  assert(html.includes('aria-label="Risk budget in dollars"'));});
+
+test('AR53 saved strategy filter: every word must match name, symbol or note; empty keeps all',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR53: filter saved strategies','      const SavedStrategies')+';globalThis.fs=filterSaved;',ctx);
+  const list=[{name:'Iron Condor on SPY',symbol:'SPY',note:'Range-bound into CPI'},{name:'Bull Call Spread',symbol:'QQQ'},{name:'Iron Condor on QQQ',symbol:'QQQ',note:'earnings'}];
+  assert.equal(ctx.fs(list,'').length,3);assert.equal(ctx.fs(list,'   ').length,3);
+  assert.deepEqual(ctx.fs(list,'condor qqq').map(s=>s.name),['Iron Condor on QQQ']);assert.equal(ctx.fs(list,'cpi').length,1);
+  assert.equal(ctx.fs(list,'QQQ').length,2);assert.equal(ctx.fs(list,'tesla').length,0);
+  assert(html.includes('aria-label="Filter saved strategies"'));assert(html.includes('{shown.map((strategy) => ('));});
+
+test('AR54 Greeks in plain words: share-equivalent, decay, vega and a delta-gamma one-day move',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const signedCurrency','      // D1: a filename part')+slice('      // AR54: the position Greeks','      const StrategyGreeks')+';globalThis.gw=greeksInWords;',ctx);
+  const w=ctx.gw({delta:-3.07,gamma:-.0062,theta:18.78,vega:-83.78},'SPY',10);
+  assert.equal(w[0],'Moves like shorting about 3 shares of SPY.');assert.equal(w[1],'Earns about $18.78 a day from time decay if nothing else changes.');
+  assert.equal(w[2],'A 1-point rise in implied volatility would cost about $83.78.');
+  assert.equal(w[3],'A typical one-day move of ±$10.00 changes P/L by about -$31.01 if up and +$30.39 if down.');
+  const n=ctx.gw({delta:.2,gamma:0,theta:0,vega:0},'QQQ',0);assert.equal(n.length,1);assert(n[0].startsWith('Close to direction-neutral'));
+  assert(ctx.gw({delta:50,gamma:0,theta:-2,vega:1},'X',0)[1].startsWith('Costs about $2.00'));
+  assert(html.includes('aria-label="Greeks in plain words"'));assert(html.includes('<StrategyGreeks legs={legs} stockPrice={currentPrice} symbol={symbol} />'));});
+
+test('AR55 flip side: buys and sells swap, prices kept, payoff mirrors around zero, flip twice restores',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR55: the other side','      const canShift = ')+';globalThis.fl=flipSides;',ctx);
+  const legs=[{id:'a',type:'Put',action:'Buy',strike:95,expiry:30,iv:20,price:1,contracts:1},{id:'b',type:'Put',action:'Sell',strike:100,expiry:30,iv:20,price:3,contracts:1}];
+  const f=ctx.fl(legs);assert.deepEqual(f.map(l=>l.action),['Sell','Buy']);assert.deepEqual(f.map(l=>l.price),[1,3]);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.fl(f))),legs);assert.equal(legs[0].action,'Buy','input not mutated');
+  const pl=(ls,x)=>ls.reduce((s,l)=>s+(l.action==='Buy'?1:-1)*(Math.max(l.strike-x,0)-l.price)*100*l.contracts,0);
+  for(const x of [80,95,97.5,100,120])assert.equal(pl(f,x),-pl(legs,x));
+  assert(html.includes('onClick={() => setLegs(flipSides(legs))}'));});
+
+test('AR56 early assignment watch: short ITM options with little time value or <=5 days are flagged',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR56: early-assignment watch','      // AR55: the other side')+';globalThis.ar=assignmentRisk;',ctx);
+  const model={rate:.04,dividend:0};
+  const L=(o)=>({id:o.id||'x',type:'Put',action:'Sell',strike:100,expiry:30,iv:20,price:1,contracts:1,...o});
+  assert.equal(ctx.ar([L({strike:95})],100,model).length,0,'OTM short put not flagged');
+  assert.equal(ctx.ar([L({strike:101,expiry:30})],100,model).length,0,'slightly ITM with time value not flagged');
+  const deep=ctx.ar([L({id:'d',strike:130,expiry:30,iv:15})],100,model);assert.equal(deep.length,1);assert(deep[0].text.startsWith('Short Put 130 is $30.00 in the money'));
+  const near=ctx.ar([L({id:'n',type:'Call',strike:98,expiry:3})],100,model);assert.equal(near.length,1);assert(near[0].text.includes('and 3 days to expiry'));
+  assert.equal(ctx.ar([L({action:'Buy',strike:130})],100,model).length,0,'long options never flagged');
+  assert(html.includes('aria-label="Early assignment watch"'));});
+
+test('AR57 exit plan: nearest crossings of the simulated curve with 50% target and 50% stop',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR57: exit-plan prices','      // AR50: chart zoom presets.')+';globalThis.ep={levelCrossings,exitPlanText};',ctx);
+  const pts=[80,90,100,110,120].map(price=>({price,currentPL:400-Math.abs(price-100)*40})); // tent: 400 at 100, -400 at 80/120
+  const c=ctx.ep.levelCrossings(pts,100,200);assert.equal(c.below,95);assert.equal(c.above,105);
+  const s=ctx.ep.levelCrossings(pts,100,-200);assert.equal(s.below,85);assert.equal(s.above,115);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ep.levelCrossings(pts,100,1000))),{below:null,above:null});
+  assert.equal(ctx.ep.exitPlanText(pts,100,{maxProfit:400,maxLoss:-400},3),'Exit plan on the T+3 curve: +$200.00 (50% of max profit) at $95.00 or $105.00; -$200.00 (50% of max loss) at $85.00 or $115.00.');
+  assert(ctx.ep.exitPlanText(pts,100,{maxProfit:'Unlimited',maxLoss:-400},0).startsWith('Exit plan on the T+0 curve: -$200.00'));
+  assert.equal(ctx.ep.exitPlanText(pts,100,{maxProfit:'Unlimited',maxLoss:'Unlimited'},0),null);
+  assert(ctx.ep.exitPlanText(pts,100,{maxProfit:4000,maxLoss:-400},0).includes('not reached at any charted price on this curve'));
+  assert(html.includes('data-testid="exit-plan"'));});
+
+test('AR58 redo: undo/redo round trip, stacks capped at 30, redo dropped after any other change',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR58: undo / redo as pure steps','      // AR47: keep the browser')+';globalThis.ur={undoStep,redoStep};',ctx);
+  let st={past:['a','b'],present:'c',future:[]};
+  st=ctx.ur.undoStep(st);assert.deepEqual(JSON.parse(JSON.stringify(st)),{past:['a'],present:'b',future:['c']});
+  st=ctx.ur.undoStep(st);assert.equal(st.present,'a');assert.deepEqual([...st.future],['c','b']);assert.equal(ctx.ur.undoStep(st),null);
+  st=ctx.ur.redoStep(st);assert.equal(st.present,'b');st=ctx.ur.redoStep(st);assert.equal(st.present,'c');assert.equal(ctx.ur.redoStep(st),null);
+  const big={past:Array.from({length:30},(_,i)=>i),present:99,future:[]};assert.equal(ctx.ur.redoStep({...big,future:[1]}).past.length,30);
+  assert(html.includes('const canRedo=future.length>0&&rawLegs===futureBase.current;'),'stale redo dropped');
+  assert(html.includes('onClick={redo} disabled={!canRedo}'));assert(html.includes("((k==='z'&&e.shiftKey)||(k==='y'&&!e.shiftKey))"));});
+
+test('AR59 expiry date label: recorded date wins, else today + DTE; weekends flagged; stock has none',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR59: the calendar date behind','      // AR43: compact legs')+';globalThis.ed=expiryDateLabel;',ctx);
+  const now=Date.UTC(2026,11,4,15),o={locale:'en-US',timeZone:'UTC'};
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ed({type:'Call',expiry:42},now,o))),{text:'Fri, Jan 15, 2027',weekend:false,back:0});
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.ed({type:'Put',expiry:1},now,o))),{text:'Sat, Dec 5, 2026',weekend:true,back:1});
+  assert.equal(ctx.ed({type:'Put',expiry:99,expiryAt:Date.UTC(2026,11,18,21)},now,o).text,'Fri, Dec 18, 2026','recorded date wins');
+  assert.equal(ctx.ed({type:'Stock',expiry:0},now,o),null);
+  assert(html.includes('data-testid="expiry-date"'));});
+
+test('AR60 weekend expiry: Saturday steps back 1 day and Sunday 2 to the Friday before',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR59: the calendar date behind','      // AR43: compact legs')+';globalThis.ed=expiryDateLabel;',ctx);
+  const now=Date.UTC(2026,11,4,15),o={locale:'en-US',timeZone:'UTC'};
+  assert.equal(ctx.ed({type:'Put',expiry:1},now,o).back,1);assert.equal(ctx.ed({type:'Put',expiry:2},now,o).back,2);assert.equal(ctx.ed({type:'Put',expiry:7},now,o).back,0);
+  const sat=ctx.ed({type:'Put',expiry:8},now,o);assert.equal(sat.text,'Sat, Dec 12, 2026');assert.equal(ctx.ed({type:'Put',expiry:8-sat.back},now,o).text,'Fri, Dec 11, 2026');
+  assert(html.includes("updateLeg(leg.id, 'expiry', String(leg.expiry - e.back))"));assert(html.includes('leg.expiry - e.back >= 1'),'never below 1 day');assert(html.includes("if (field === 'expiry' && ul.expiryAt != null) ul.expiryAt = null;"));});
+
+test('AR61 reorder legs: swap with neighbour, ends are no-ops, input untouched',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR61: move one leg','      // AR59: the calendar date behind')+';globalThis.ml=moveLeg;',ctx);
+  const legs=['a','b','c'];
+  assert.deepEqual([...ctx.ml(legs,0,1)],['b','a','c']);assert.deepEqual([...ctx.ml(legs,2,-1)],['a','c','b']);
+  assert.equal(ctx.ml(legs,0,-1),legs,'top cannot move up');assert.equal(ctx.ml(legs,2,1),legs,'bottom cannot move down');assert.equal(ctx.ml(legs,5,1),legs);
+  assert.deepEqual(legs,['a','b','c']);
+  assert(html.includes('onClick={() => setLegs(moveLeg(legs, legIndex, -1))}'));assert(html.includes('aria-label={`Move leg ${legIndex + 1} down`}'));});
+
+test('AR62 stock with the same delta: straight line through spot, slope = position delta',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR62: the stock position','      // AR50: chart zoom presets.')+';globalThis.ws=withStockLine;',ctx);
+  const pts=[{price:90,currentPL:1},{price:100,currentPL:2},{price:110,currentPL:3}];
+  const out=ctx.ws(pts,100,-3.07);assert.deepEqual(out.map(p=>p.stockPL),[30.7,0,-30.7]);assert.equal(out[1].currentPL,2,'other keys kept');assert(!('stockPL' in pts[0]),'input untouched');
+  assert(html.includes('<ComposedChart data={plotData}'));assert(html.includes("{showStock && <Line type=\"linear\" dataKey=\"stockPL\""));});
+
+test('AR63 reduced motion: every scripted scroll reads prefers-reduced-motion; CSS turns smooth scroll off',()=>{
+  const E="(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth')";
+  assert(!/behavior: ?'smooth'/.test(html),'no unconditional smooth scroll');assert.equal(html.split('behavior: '+E).length-1,4);
+  const run=mm=>vm.runInContext(E,vm.createContext(mm?{matchMedia:q=>({matches:mm(q)})}:{}));
+  assert.equal(run(q=>q.includes('reduce')),'auto');assert.equal(run(()=>false),'smooth');assert.equal(run(null),'smooth');
+  assert(html.includes('scroll-behavior: auto !important;'));});
+
+test('AR64 dock highlights the section being read (last top past 40% of the viewport)',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR64: the dock marks','      const dockFigures')+';globalThis.ad=activeDockSection;',ctx);
+  const T=(a,b,c)=>[['legs-section',a],['chart-section',b],['scenario-section',c]];
+  assert.equal(ctx.ad(T(500,1500,3000),800),null,'above the first section');assert.equal(ctx.ad(T(200,1500,3000),800),'legs-section');
+  assert.equal(ctx.ad(T(-900,300,1800),800),'chart-section');assert.equal(ctx.ad(T(-3000,-1500,0),800),'scenario-section');
+  assert.equal(ctx.ad(T(-900,NaN,1800),800),'legs-section','missing section skipped');
+  assert(html.includes("aria-current={active === id ? 'location' : undefined}"));assert(html.includes("window.addEventListener('scroll', onScroll, { passive: true })"));});
+
+test('AR65 breakevens over time: today, halfway and first expiry, found by sign change + bisection',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR65: breakevens of the modeled','      // AR62: the stock position')+';globalThis.bt=breakevensOverTime;',ctx);
+  const legs=[{type:'Call',expiry:30}];
+  // a tent that narrows with time: P/L = 100 - |x-100| * (1 + d/10) * 10
+  const pl=(x,d)=>100-Math.abs(x-100)*(1+d/10)*10;
+  const rows=ctx.bt(legs,100,.2,pl);assert.deepEqual(rows.map(r=>r.day),[0,15,30]);
+  assert.deepEqual([...rows[0].breakevens],[90,110]);assert.deepEqual([...rows[1].breakevens],[96,104]);assert.deepEqual([...rows[2].breakevens],[97.5,102.5]);
+  assert.deepEqual([...ctx.bt(legs,100,.2,()=>5)[0].breakevens],[],'no crossing');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.bt([{type:'Stock',expiry:0}],100,.2,pl))),[]);
+  assert(html.includes('aria-label="Breakevens over time"'));});
+
+test('AR66 chart legend lists optional series: same-delta stock and 50% target / stop',()=>{
+  const leg=slice('            <div aria-label="Chart legend"','          </>');
+  assert(leg.includes('{showStock && <div className="flex items-center gap-2" data-testid="legend-stock">'));assert(leg.includes('strokeDasharray="8 3 2 3"'),'same dash as the line');
+  assert(leg.includes('data-testid="legend-exit"'));assert(leg.includes('strokeDasharray="1 4"'));assert(leg.includes('flex-wrap'),'wraps on phones');});
+
+test('AR67 chart keys: [ ] step days, - = step IV; ignored in fields, dialogs and with modifiers',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.ck=chartKeyFor;',ctx);
+  const ev=(key,o={})=>({key,target:{closest:()=>o.inField?{}:null},...o});
+  assert.deepEqual({...ctx.ck(ev('['))},{days:-1});assert.deepEqual({...ctx.ck(ev(']'))},{days:1});
+  assert.deepEqual({...ctx.ck(ev('-'))},{iv:-1});assert.deepEqual({...ctx.ck(ev('='))},{iv:1});assert.deepEqual({...ctx.ck(ev('+'))},{iv:1});
+  assert.equal(ctx.ck(ev('[',{inField:true})),null);assert.equal(ctx.ck(ev(']',{ctrlKey:true})),null);assert.equal(ctx.ck(ev('x')),null);
+  assert(html.includes('const a = chartKeyFor(e); if (!a) return;'));});
+
+test('AR68 copy summary adds breakevens over time when supplied; unchanged otherwise',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  assert.equal(ctx.st(base).split('\n').length,4);
+  const lines=ctx.st({...base,beOverTime:[{day:0,breakevens:[95.5,104]},{day:30,breakevens:[]}]}).split('\n');
+  assert.equal(lines[3],'Breakevens over time: T+0 $95.50 / $104.00; T+30 none');assert(lines[4].includes('not investment advice'));
+  assert(html.includes('beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs), pace: thetaPace(sg.theta, sm.maxProfit)'));});
+
+test('AR69 scenario grid: sticky spot-move column on narrow screens; today-at-spot cell outlined',()=>{
+  assert(html.includes('.lab-grid tbody th, .lab-grid thead th:first-child { position:sticky; left:0;'));assert(/\.lab-grid tbody th[^}]*background:#/.test(html),'opaque so values do not show through');
+  assert(html.includes("className={r.move===0&&i===0?'lab-now':undefined}"));assert(html.includes('.lab-grid td.lab-now { outline:2px solid'));});
+
+test('AR70 templates: Long Put builds a put; Collar, Cash-Secured Put and Call Butterfly legs',()=>{
+  const sw=slice('          switch (type) {','          // BS-model legs render');
+  const ctx=featureCtx();vm.runInContext(`globalThis.build=(type,stockPrice)=>{const newLegs=[];const dte=45;const s=v=>parseFloat(v.toFixed(2));const getPrice=()=>1;const spotProvenance=()=>({});const L=p=>({contracts:1,...p});${sw};return newLegs;};`,ctx);
+  const T=vm.runInContext('StrategyTemplate',ctx),sig=ls=>ls.map(l=>`${l.action} ${l.contracts} ${l.type} ${l.strike}`).join(' | ');
+  assert.equal(sig(ctx.build(T.LongPut,100)),'Buy 1 Put 100');
+  assert.equal(sig(ctx.build(T.Collar,100)),'Buy 1 Stock 0 | Buy 1 Put 95 | Sell 1 Call 105');
+  assert.equal(sig(ctx.build(T.CashSecuredPut,100)),'Sell 1 Put 95');
+  assert.equal(sig(ctx.build(T.ButterflyCall,100)),'Buy 1 Call 95 | Sell 2 Call 100 | Buy 1 Call 105');
+  for(const v of Object.values(T))if(v!==T.Custom&&v!==T.LongCall)assert.notEqual(sig(ctx.build(v,100)),'Buy 1 Call 100',`${v} falls through to the default`);});
+
+test('AR71 template descriptions: every template except Custom has one short line',()=>{
+  const ctx=featureCtx();vm.runInContext('globalThis.ti=TEMPLATE_INFO;',ctx);
+  const T=vm.runInContext('StrategyTemplate',ctx);
+  for(const v of Object.values(T)){if(v===T.Custom){assert(!(v in ctx.ti));continue;}assert(typeof ctx.ti[v]==='string'&&ctx.ti[v].length>20&&ctx.ti[v].length<=110,`${v}: ${ctx.ti[v]}`);}
+  assert.equal(Object.keys(ctx.ti).length,Object.values(T).length-1,'no stale entries');
+  assert(html.includes('data-testid="template-info"'));});
+
+test('AR72 legs toolbar is compact on phones; full names kept as accessible labels',()=>{
+  const bar=slice('<div id="legs-section"','<StrategyBuilder');
+  assert(bar.includes('text-sm sm:text-base'));assert(bar.includes('aria-label="Undo leg edit"'));assert(bar.includes('Undo<span className="hidden sm:inline"> leg edit</span>'));
+  assert(bar.includes('aria-label="Copy share link"'));assert(bar.includes('<span className="sm:hidden">Share link</span>'));assert(bar.includes('aria-label="Import strategy JSON"'),'file input keeps its label');});
+
+test('AR73 whole-position tools fold on phones; the early assignment watch stays visible',()=>{
+  const blk=slice('              // AR73: on phones the tools start folded','            {/* Leg editor layout');
+  assert(blk.includes('<details open={toolsOpen} onToggle={e => setToolsOpen(e.currentTarget.open)}>'));assert(html.includes('const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);'));
+  const close=blk.indexOf('</details>'),watch=blk.indexOf('aria-label="Early assignment watch"');assert(close>0&&watch>close,'assignment watch outside the fold');
+  assert(blk.indexOf('aria-label="Risk budget in dollars"')<close,'tools inside the fold');});
+
+test('AR74 Greeks by leg: leg names stay in view when the table scrolls sideways',()=>{
+  const tbl=slice('<table className="w-full font-mono" aria-label="Greeks by leg">','</table>');
+  assert.equal(tbl.split('sticky left-0 z-10 bg-tasty-panel').length-1,3,'header, rows and total');});
+
+test('AR75 sort saved strategies: newest (unknown last), name (natural), symbol then newest; input untouched',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR75: sort saved strategies','      const SavedStrategies')+';globalThis.ss=sortSaved;',ctx);
+  const L=[{name:'condor 10',symbol:'SPY',timestamp:3},{name:'Condor 9',symbol:'QQQ',timestamp:null},{name:'apple call',symbol:'AAPL',timestamp:5},{name:'b',symbol:'SPY',timestamp:7}];
+  const names=k=>ctx.ss(L,k).map(s=>s.name).join(',');
+  assert.equal(names('newest'),'b,apple call,condor 10,Condor 9');assert.equal(names('name'),'apple call,b,Condor 9,condor 10');
+  assert.equal(names('symbol'),'apple call,Condor 9,b,condor 10');assert.equal(ctx.ss(L,'other'),L);assert.equal(L[0].name,'condor 10','input order kept');
+  assert(html.includes('aria-label="Sort saved strategies"'));});
+
+test('AR76 back up / restore all saved strategies: validated, duplicates skipped, idempotent',()=>{
+  const ctx=featureCtx();if(vm.runInContext('typeof mergeBackup',ctx)!=='function')vm.runInContext(slice('      // AR76: restore a backup file','      const comparisonRows'),ctx);
+  const rec=(id,name)=>({id,name,symbol:'SPY',timestamp:Date.UTC(2026,11,1),underlyingPrice:700,underlyingIv:20,legs:[{type:'Put',action:'Sell',strike:680,expiry:30,iv:20,price:5,contracts:1}]});
+  const existing=[rec('a1','Kept')];const raw=JSON.stringify([rec('a1','Kept'),rec('b2','New'),{symbol:'??'}]);
+  const r=vm.runInContext('mergeBackup',ctx)(existing,raw);assert.equal(r.added,1);assert.equal(r.duplicates,1);assert.equal(r.rejected,1);assert.deepEqual(r.list.map(s=>s.name),['Kept','New']);
+  const again=vm.runInContext('mergeBackup',ctx)(r.list,raw);assert.equal(again.added,0);assert.equal(again.list.length,2,'restoring twice adds nothing');
+  assert(html.includes('if(Array.isArray(JSON.parse(text))){const r=mergeBackup(savedStrategies,text);'));assert(html.includes('>Back up all</button>'));});
+
+test('AR77 price check: far-from-model and below-intrinsic entries flagged; fair prices pass',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR77: entry prices far from the model','      // AR55: the other side')+';globalThis.pc=priceCheck;',ctx);
+  const model={rate:.04,dividend:0},cp=vm.runInContext('calculateOptionPrice',ctx);
+  const fair=Number(cp(100,105,30/365,.04,.2,'Call',0).toFixed(2));
+  const L=o=>({id:'x',type:'Call',action:'Buy',strike:105,expiry:30,iv:20,price:fair,contracts:1,...o});
+  assert.equal(ctx.pc([L({})],100,model).length,0,'model price passes');
+  const typo=ctx.pc([L({price:fair*10})],100,model);assert.equal(typo.length,1);assert(typo[0].text.includes('vs model'));
+  assert.equal(ctx.pc([L({price:fair+0.15})],100,model).length,0,'small absolute gaps pass');
+  const below=ctx.pc([L({type:'Put',strike:120,price:10})],100,model);assert(below[0].text.includes('below intrinsic value $20.00'));
+  assert.equal(ctx.pc([{id:'s',type:'Stock',strike:0,expiry:0,iv:0,price:1}],100,model).length,0);
+  assert(html.includes('aria-label="Price check"'));});
+
+test('AR78 chart Reset view: one button or the 0 key restores today, IV unchanged, auto range, overlays off',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.ck=chartKeyFor;',ctx);
+  assert.deepEqual({...ctx.ck({key:'0',target:{closest:()=>null}})},{reset:true});assert.equal(ctx.ck({key:'0',target:{closest:()=>({})}}),null,'typing 0 in a field is not a shortcut');
+  assert(html.includes("const resetView = () => { setSimulatedDays(0); setIvAdjustment(0); setZoom('auto'); setShowStock(false); setShowLegs(false); };"));
+  assert(html.includes('onClick={resetView} disabled={simulatedDays === 0 && ivAdjustment === 0'));});
+
+test('AR79 quote age: minutes, hours, days; stale after 20 min; null without a timestamp',()=>{
+  const ctx=featureCtx();if(vm.runInContext('typeof quoteAge',ctx)!=='function')vm.runInContext(slice('      // AR79: how old the quote is','      const formatStamp'),ctx);
+  const qa=vm.runInContext('quoteAge',ctx),now=Date.UTC(2026,11,4,15,0,0),ago=m=>now-m*60000;
+  assert.equal(qa(ago(0.5),now).text,'just now');assert.equal(qa(ago(4),now).text,'4 min old');assert.equal(qa(ago(4),now).stale,false);
+  assert.equal(qa(ago(20),now).stale,true);assert.equal(qa(ago(125),now).text,'2 h old');assert.equal(qa(ago(3*1440+5),now).text,'3 days old');
+  assert.equal(qa(now+60000,now).text,'just now','clock skew');assert.equal(qa(null,now),null);
+  assert(html.includes('data-testid="quote-age"'));assert(html.includes('setInterval(() => setClock(Date.now()), 30000)'));});
+
+test('AR80 saved strategy P/L now: same ticker only; aged legs priced at current spot',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR80: a saved strategy','      // AR75: sort saved strategies')+';globalThis.pn=savedPLNow;',ctx);
+  const day=864e5,now=Date.UTC(2026,11,4),saved={symbol:'SPY',timestamp:now-10*day,model:{rate:.04,dividend:0},legs:[{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1}]};
+  assert.equal(ctx.pn(saved,'QQQ',110,now),null,'other ticker');assert.equal(ctx.pn(saved,'SPY',0,now),null);
+  assert(Math.abs(ctx.pn(saved,'SPY',110,now)-1000)<1e-6,'100 shares up $10');
+  const opt={...saved,legs:[{type:'Call',action:'Buy',strike:100,expiry:20,iv:20,price:2,contracts:1}]};
+  const cp=vm.runInContext('calculateOptionPrice',ctx),v=cp(105,100,10/365,.04,.2,'Call',0);
+  assert(Math.abs(ctx.pn(opt,'SPY',105,now)-(v-2)*100)<0.5,'option aged 20d -> 10d left');
+  assert(html.includes('symbol={symbol} spot={currentPrice}'));assert(html.includes('data-testid="saved-pl-now"'));});
+
+test('AR81 P/L as % of risk: base is the modeled max loss; unavailable when unlimited',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR81: P/L as a percent of capital at risk','      // AR62: the stock position')+';globalThis.pr={riskBase,pctOfRisk};',ctx);
+  assert.equal(ctx.pr.riskBase({maxLoss:-1586}),1586);assert.equal(ctx.pr.riskBase({maxLoss:'Unlimited'}),null);assert.equal(ctx.pr.riskBase({maxLoss:0}),null);
+  assert.equal(ctx.pr.pctOfRisk(664,1586),'+42%');assert.equal(ctx.pr.pctOfRisk(-1586,1586),'-100%');assert.equal(ctx.pr.pctOfRisk(0.5,1586),'+0.0%');assert.equal(ctx.pr.pctOfRisk(100,1586),'+6.3%');
+  assert(html.includes('tickFormatter={v => (showPct ? pctOfRisk(v, base) :'));assert(html.includes('disabled={base == null} onClick={() => setPctMode(m => !m)}'));});
+
+test('AR82 days slider shows the calendar date it points at',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR82: the calendar date','      // AR81: P/L as a percent')+';globalThis.sd=simDateLabel;',ctx);
+  const now=Date.UTC(2026,11,4,15),o={locale:'en-US',timeZone:'UTC'};
+  assert.equal(ctx.sd(0,now,o),'Dec 4');assert.equal(ctx.sd(10,now,o),'Dec 14');assert.equal(ctx.sd(45,now,o),'Jan 18');
+  assert(html.includes('data-testid="sim-date"'));});
+
+test('AR83 what-if days field shows its calendar date',()=>{
+  const lab=slice('            <label>Days from now<NumberField aria-label="What-if days from now"','</label>');assert(html.includes('<span data-testid="whatif-date" className="block text-[10px] text-gray-400 mt-0.5">{simDateLabel(days)}</span></label>'));assert(lab.length>0);});
+
+test('AR84 payoff chart has a text alternative with its key figures',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR84: a text alternative','      // AR82: the calendar date')+';globalThis.ca=chartAltText;',ctx);
+  assert.equal(ctx.ca({maxProfit:664,maxLoss:-1586,breakevens:[420.86,479.14]},450,0,0),'Payoff chart. At first expiry: max profit $664.00, max loss -$1,586.00, breakevens $420.86 and $479.14. Spot $450.00. Dashed curve: modeled P/L 0 days from now, IV +0 points.');
+  assert(ctx.ca({maxProfit:'Unlimited',maxLoss:-300,breakevens:[]},100,1,-5).includes('max profit unlimited, max loss -$300.00, no breakeven. Spot $100.00. Dashed curve: modeled P/L 1 day from now, IV -5 points.'));
+  assert(html.includes('role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment)'));});
+
+test('AR85 scenario grid cells in $ or % of risk; CSV stays in dollars',()=>{
+  assert(html.includes("{showCellPct ? pctOfRisk(v, gridBase) : signedCurrency(v)}</td>"));assert(html.includes('disabled={gridBase == null} onClick={() => setCellPct(p => !p)}'));
+  assert(html.includes("...matrix.rows.map(r=>[`${(r.move*100).toFixed(0)}%`,r.spot.toFixed(2),...r.values.map(v=>v.toFixed(2))])"),'CSV unchanged');});
+
+test('AR86 net debit / credit at entry',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR86: cash at entry','      // AR45: max profit')+';globalThis.ne={netEntry,netEntryText};',ctx);
+  const L=(action,price,contracts=1)=>({type:'Call',action,price,contracts});
+  assert.equal(ctx.ne.netEntry([L('Buy',5),L('Sell',2)]),-300);assert.equal(ctx.ne.netEntryText(-300),'Net debit $300.00 paid at entry');
+  assert.equal(ctx.ne.netEntryText(ctx.ne.netEntry([L('Sell',1.5,2)])),'Net credit $300.00 received at entry');assert.equal(ctx.ne.netEntryText(0),'Even money at entry');
+  assert(html.includes('data-testid="net-entry"'));});
+
+test('AR87 copy summary adds the net debit / credit line after the legs when supplied',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR86: cash at entry','      // AR45: max profit')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[{action:'Sell',contracts:1,type:'Put',strike:95,expiry:30,iv:20,price:2}],metrics:{maxProfit:200,maxLoss:-9300,breakevens:[93]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  assert.equal(ctx.st(base).split('\n').length,5,'unchanged without net');
+  const lines=ctx.st({...base,net:200}).split('\n');assert.equal(lines[2],'Net credit $200.00 received at entry (before costs)');assert(lines[3].startsWith('Max profit'));});
+
+test('AR88 round-trip costs match what the P/L curve deducts',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR88: modeled round-trip costs','      // AR45: max profit')+';globalThis.rt=roundTripCosts;',ctx);
+  const model={rate:.05,dividend:0,commission:0.65,stockCommission:0.005,slippage:0.02};
+  const legs=[{type:'Call',action:'Buy',strike:100,expiry:30,iv:20,price:3,contracts:2,model},{type:'Stock',action:'Buy',strike:0,expiry:0,iv:0,price:100,contracts:1,model}];
+  const lp=vm.runInContext('calculateLegProfit',ctx);
+  const zeroCost=legs.map(l=>({...l,model:{...model,commission:0,stockCommission:0,slippage:0}}));
+  const deducted=legs.reduce((s,l,i)=>s+lp(zeroCost[i],105,0,0)-lp(l,105,0,0),0);
+  assert(Math.abs(ctx.rt(legs)-deducted)<1e-9);assert(Math.abs(ctx.rt(legs)-(2*2*(0.65+2)+2*1*(0.5+2)))<1e-9);
+  assert.equal(ctx.rt([{...legs[0],model:{}}]),0);assert(html.includes('data-testid="round-trip-costs"'));});
+
+test('AR89 theta pace toward max profit: positive theta and finite max profit only',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR89: how fast time decay','      const StrategyGreeks')+';globalThis.tp=thetaPace;',ctx);
+  assert.equal(ctx.tp(18.78,664),"Time decay earns about 2.8% of the max profit per day; at today's pace, 50% of it in about 18 days if price and IV hold.");
+  assert(ctx.tp(3,1000).includes('0.30%'));assert(ctx.tp(400,664).includes('about 1 day '));
+  assert.equal(ctx.tp(-5,664),null);assert.equal(ctx.tp(5,'Unlimited'),null);assert.equal(ctx.tp(5,0),null);
+  assert(html.includes('{pace && <li data-testid="theta-pace">{pace}</li>}'));});
+
+test('AR90 sort saved by P/L now: best first, other tickers last (newest first)',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR90: sort by modeled P/L now','      const SavedStrategies')+';globalThis.sp=sortByPLNow;',ctx);
+  const list=[{name:'a',timestamp:1,pl:-50},{name:'b',timestamp:5,pl:null},{name:'c',timestamp:2,pl:300},{name:'d',timestamp:9,pl:null},{name:'e',timestamp:3,pl:0}];
+  assert.deepEqual(ctx.sp(list,s=>s.pl).map(s=>s.name),['c','e','a','d','b']);assert.equal(list[0].name,'a','input untouched');
+  assert(html.includes('<option value="plNow">P/L now</option>'));assert(html.includes("sortKey === 'plNow' ? sortByPLNow("));});
+
+test('AR91 saved cards show the entry debit / credit',()=>{
+  assert(html.includes("<span data-testid=\"saved-net-entry\"> • {(n => (Math.abs(n) < 0.005 ? 'Even' : n < 0 ? `Debit ${formatCurrency(-n)}` : `Credit ${formatCurrency(n)}`))(netEntry(strategy.legs))}</span>"));});
+
+test('AR92 % key toggles the chart between $ and % of risk (no-op when risk is unlimited)',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR33: single-key shortcuts','      const MobileDock')+';globalThis.ck=chartKeyFor;globalThis.sc=SHORTCUTS;',ctx);
+  const ev=(key,o={})=>({key,target:{closest:()=>o.inField?{}:null},...o});
+  assert.deepEqual({...ctx.ck(ev('%'))},{pct:true});assert.equal(ctx.ck(ev('%',{inField:true})),null);
+  assert(ctx.sc.some(r=>r[0]==='%'));assert(html.includes('togglePct: () => { if (base != null) setPctMode(m => !m); }'));assert(html.includes('else if (a.pct) chartKeysRef.current.togglePct();'));});
+
+test('AR93 copy summary adds the theta pace line after the Greeks when supplied',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  const lines=ctx.st({...base,pace:'Time decay earns about 1.7%.'}).split('\n');assert(lines[2].startsWith('Delta'));assert.equal(lines[3],'Time decay earns about 1.7%.');
+  assert.equal(ctx.st(base).split('\n').length,4,'unchanged without pace');});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
