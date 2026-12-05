@@ -2160,7 +2160,7 @@
                 </div>
               </div>
             </div>
-            <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'fs-plot h-[calc(100dvh-180px)]' : 'h-[400px]'}`}
+            <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'fs-plot h-[calc(100dvh-140px)] min-h-[320px]' : 'h-[400px]'}`}
               ref={plotRef} role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment) : 'Payoff chart (no legs)'} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
               onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} style={{ touchAction: 'pan-y' }}>
               {isDragging && (
@@ -2231,9 +2231,9 @@
               {ChartContent}
             </div>
             {isFullScreen && (
-              <div className="fs-overlay fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col p-6">
-                <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col">
-                  <div className="fs-panel bg-tasty-panel p-6 rounded-2xl border border-gray-700 shadow-2xl flex-1 flex flex-col">
+              <div className="fs-overlay fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col p-3 sm:p-6 overflow-y-auto overscroll-contain">
+                <div className="max-w-7xl mx-auto w-full flex-none sm:flex-1 flex flex-col">
+                  <div className="fs-panel bg-tasty-panel p-4 sm:p-6 rounded-2xl border border-gray-700 shadow-2xl flex-none sm:flex-1 flex flex-col">
                     {ChartContent}
                   </div>
                 </div>

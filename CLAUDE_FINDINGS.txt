@@ -856,6 +856,10 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         and notes scroll in a left column while the chart stays pinned at full height on the right
         (before: a 180px chart below the controls). Portrait is unchanged. Breakeven labels now
         alternate rows when lines are under 76px apart (was 62), so they no longer collide.
+   AR95 Full screen in portrait: the panel was about 1,300px tall inside a 756px fixed overlay that could
+        not scroll, so the x-axis, legend, breakeven table and notes were cut off. The overlay now
+        scrolls (overflow-y-auto), the panel is not stretched, padding is smaller on phones, and the
+        chart is 100dvh-140px with a 320px minimum.
    ROUND 2 END (2026-12-04): AR25-AR93 all kept, none discarded; logic checks 165 -> 234, all
         passing. Stopped at about 91-92% of the 5-hour window, estimated from pace: the last
         reading was 86%, and later reads returned "unavailable". Every kept feature was checked in
