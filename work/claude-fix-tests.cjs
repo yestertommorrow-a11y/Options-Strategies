@@ -1168,9 +1168,13 @@ test('AR94 landscape phone full screen: side-by-side layout rules; classes wired
   const css=slice('      /* AR94: full-screen chart','      body { background');
   assert(css.includes('@media (orientation: landscape) and (max-height: 520px)'));assert(css.includes('.fs-panel { display: grid !important;'));assert(css.includes('.fs-panel > * { grid-column: 1; }'));
   assert(css.includes('.fs-panel > .fs-plot { grid-column: 2;')&&css.includes('position: sticky')&&css.includes('height: calc(100dvh - 36px) !important'));assert(css.includes('overflow-y: auto'),'left column scrolls');
-  assert(html.includes('<div className="fs-controls flex flex-col gap-4 mb-4">'));assert(html.includes("'fs-plot h-[calc(100dvh-180px)]'"));
+  assert(html.includes('<div className="fs-controls flex flex-col gap-4 mb-4">'));assert(html.includes("'fs-plot h-[calc(100dvh-140px)] min-h-[320px]'"));
   assert(html.includes('fs-overlay fixed inset-0')&&html.includes('fs-panel bg-tasty-panel'));
   const {breakevenLabelRows:r}=chartApi();assert.deepEqual([...r([0,70],0,600,600)],[0,1],'70px apart now alternates');assert.deepEqual([...r([0,80],0,600,600)],[0,0]);});
+
+test('AR95 portrait full screen scrolls: overlay overflow-y-auto, panel not stretched, chart has a minimum height',()=>{
+  assert(html.includes('fs-overlay fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col p-3 sm:p-6 overflow-y-auto overscroll-contain'));
+  assert(html.includes('max-w-7xl mx-auto w-full flex-none sm:flex-1 flex flex-col'));assert(html.includes('fs-panel bg-tasty-panel p-4 sm:p-6 rounded-2xl border border-gray-700 shadow-2xl flex-none sm:flex-1 flex flex-col'));});
 
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
