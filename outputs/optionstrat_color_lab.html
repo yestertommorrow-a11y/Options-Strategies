@@ -70,6 +70,15 @@
       .bg-tasty-dark { background-color: #171d25; }
       /* AR63: reduced motion also turns off smooth scrolling (JS scrolls read the same setting). */
       @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
+      /* AR94: full-screen chart on a phone held sideways (short and wide): controls, legend and notes
+         scroll in a left column while the chart stays pinned at full height on the right. */
+      @media (orientation: landscape) and (max-height: 520px) {
+        .fs-overlay { padding: 8px !important; }
+        .fs-panel { display: grid !important; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); column-gap: 12px; align-content: start; padding: 10px !important; overflow-y: auto; max-height: calc(100dvh - 16px); }
+        .fs-panel > * { grid-column: 1; }
+        .fs-panel > .fs-plot { grid-column: 2; grid-row: 1 / span 12; position: sticky; top: 0; align-self: start; height: calc(100dvh - 36px) !important; min-width: 0; }
+        .fs-controls { margin-bottom: 0 !important; }
+      }
       body { background: #080e20; }
       .bg-black { background-color: #080e20; }
       header { background: linear-gradient(110deg,#111d39,#172044,#102e37) !important; }
@@ -1639,7 +1648,7 @@
       };
       // Breakeven labels sit at the top of the plot; when two lines are closer than the label
       // width, alternate rows so the text never overlaps.
-      const breakevenLabelRows = (values, domainMin, domainMax, plotWidthPx = 600, labelPx = 62) => {
+      const breakevenLabelRows = (values, domainMin, domainMax, plotWidthPx = 600, labelPx = 76) => {
         const span = Math.max(1e-9, domainMax - domainMin);
         let lastX = -Infinity, row = 0;
         return values.map(v => {
@@ -2092,7 +2101,7 @@
 
         const ChartContent = (
           <>
-            <div className="flex flex-col gap-4 mb-4">
+            <div className="fs-controls flex flex-col gap-4 mb-4">
               <div className="flex flex-wrap justify-between items-center gap-2">
                 <h3 className="text-gray-400 text-sm font-mono uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">
                   <Activity size={16} className="text-tasty-accent" />
@@ -2151,7 +2160,7 @@
                 </div>
               </div>
             </div>
-            <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'h-[calc(100vh-180px)]' : 'h-[400px]'}`}
+            <div className={`w-full relative group transition-all duration-300 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} ${isFullScreen ? 'fs-plot h-[calc(100dvh-180px)]' : 'h-[400px]'}`}
               ref={plotRef} role="img" aria-label={legs.length ? chartAltText(exitMetrics, stockPrice, simulatedDays, ivAdjustment) : 'Payoff chart (no legs)'} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
               onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchEnd} style={{ touchAction: 'pan-y' }}>
               {isDragging && (
@@ -2222,9 +2231,9 @@
               {ChartContent}
             </div>
             {isFullScreen && (
-              <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col p-6">
+              <div className="fs-overlay fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col p-6">
                 <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col">
-                  <div className="bg-tasty-panel p-6 rounded-2xl border border-gray-700 shadow-2xl flex-1 flex flex-col">
+                  <div className="fs-panel bg-tasty-panel p-6 rounded-2xl border border-gray-700 shadow-2xl flex-1 flex flex-col">
                     {ChartContent}
                   </div>
                 </div>

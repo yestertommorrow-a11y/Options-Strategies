@@ -1164,6 +1164,14 @@ test('AR93 copy summary adds the theta pace line after the Greeks when supplied'
   const lines=ctx.st({...base,pace:'Time decay earns about 1.7%.'}).split('\n');assert(lines[2].startsWith('Delta'));assert.equal(lines[3],'Time decay earns about 1.7%.');
   assert.equal(ctx.st(base).split('\n').length,4,'unchanged without pace');});
 
+test('AR94 landscape phone full screen: side-by-side layout rules; classes wired; wider breakeven label gap',()=>{
+  const css=slice('      /* AR94: full-screen chart','      body { background');
+  assert(css.includes('@media (orientation: landscape) and (max-height: 520px)'));assert(css.includes('.fs-panel { display: grid !important;'));assert(css.includes('.fs-panel > * { grid-column: 1; }'));
+  assert(css.includes('.fs-panel > .fs-plot { grid-column: 2;')&&css.includes('position: sticky')&&css.includes('height: calc(100dvh - 36px) !important'));assert(css.includes('overflow-y: auto'),'left column scrolls');
+  assert(html.includes('<div className="fs-controls flex flex-col gap-4 mb-4">'));assert(html.includes("'fs-plot h-[calc(100dvh-180px)]'"));
+  assert(html.includes('fs-overlay fixed inset-0')&&html.includes('fs-panel bg-tasty-panel'));
+  const {breakevenLabelRows:r}=chartApi();assert.deepEqual([...r([0,70],0,600,600)],[0,1],'70px apart now alternates');assert.deepEqual([...r([0,80],0,600,600)],[0,0]);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
