@@ -1252,3 +1252,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
         dot, dash, underscore, 1-80 characters, no leading/trailing dot or underscore, idempotent, and falls back for
         non-Latin names; signedCurrency never prints +$0.00 or -$0.00 and keeps the value within half a cent.
         No defect found.
+   ROUND 20 (branch autoresearch/dec12r, on top of dec12q)
+   Browser sweep at 320px wide: all 18 strategy templates fit with no sideways scroll. Only touch finding: the Days-passed
+   and IV-shift sliders had a 64x4px hit area. AR120: on phones/touch (max-width 639px or coarse pointer) .sim-range adds
+   12px vertical padding with background-clip content-box, so the grab area is 28px tall and the track is still thin.
+   Verified in the browser at 320px: 28px tall, no overflow, track unchanged in a screenshot.
