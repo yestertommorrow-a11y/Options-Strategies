@@ -1197,6 +1197,13 @@ test('AR98 phone keyboards: ticker box caps and no autocorrect, search box shows
   assert(/autoCapitalize="characters"/.test(tick)&&/autoCorrect="off"/.test(tick)&&/spellCheck=\{false\}/.test(tick)&&/enterKeyHint="go"/.test(tick),tick);
   const qi=html.indexOf('<input type="search" aria-label="Filter saved strategies"');assert(qi>0);const q=html.slice(qi,qi+200);
   assert(/enterKeyHint="search"/.test(q)&&/autoCorrect="off"/.test(q),q);});
+test('AR99 copied summary lists assignment and gamma warnings as Watch lines',()=>{
+  assert(/watch\.map\(w => `Watch: \$\{w\}`\)/.test(html)&&html.includes('watch: [...assignmentRisk(legs, currentPrice, model), ...gammaWatch(legs, currentPrice)]'),'wired');
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  const out=ctx.st({...base,watch:['Short Call 450 is within 0.0% of spot','Second']}).split('\n');
+  assert(out.includes('Watch: Short Call 450 is within 0.0% of spot')&&out.includes('Watch: Second'),out.join('|'));
+  assert(!ctx.st(base).includes('Watch:'));});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
