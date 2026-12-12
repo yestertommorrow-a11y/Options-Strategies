@@ -1238,3 +1238,7 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
         spot, strikes and grid points as separate x values, so a strike or spot within half a cent of a grid point gave
         two chart points with the same displayed price (47 duplicates found). Fixed: one point per cent-rounded price,
         spot and strikes win a clash. Browser check: chart renders (3 curves, 2 charts), no errors.
+   ROUND 17 (branch autoresearch/dec12o, off main after PR #11)
+   AR117 randomized colour-chart data, what-if and scenario matrix (150 seeded strategies): chart rows are finite and
+        sorted, fill series match expiry P/L, per-leg values add up to the current P/L (within cent-rounding of the
+        price), what-if parts add up, scenario cells equal the leg sum and days ascend. No defect found.

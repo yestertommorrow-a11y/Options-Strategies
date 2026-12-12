@@ -1376,6 +1376,29 @@ test('AR116 randomized payoff chart data: finite, sorted, includes spot and ever
   }
   assert.equal(dup,0,'duplicate chart prices after rounding: '+dup);
 });
+test('AR117 randomized color chart data, what-if and scenario matrix agree with each other',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const chartRangePercent','      // AR37: one-tap what-if presets')+slice('      // AR49: Scenario Lab move ranges','      const signedCurrency')+';globalThis.b=buildColorChartData;globalThis.wi=whatIf;globalThis.sm=buildScenarioMatrix;globalThis.lp=calculateLegProfit;',ctx);const {b,wi,sm,lp}=ctx;
+  let seed=4242;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let crossings=0;
+  for(let i=0;i<150;i++){
+    const spot=+(20+rnd()*600).toFixed(2),n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(spot*(.7+rnd()*.6)).toFixed(2),expiry:pick([1,7,30,90]),iv:8+rnd()*70,price:+(rnd()*15).toFixed(2),contracts:1+Math.floor(rnd()*3)}));
+    const days=pick([0,0,3,20]),iv=pick([0,.1,-.1]),tag=JSON.stringify({spot,legs,days,iv});
+    const rows=b(legs,spot,days,iv,'auto');
+    rows.forEach((r,k)=>{
+      assert(Number.isFinite(r.price)&&Number.isFinite(r.expiryPL)&&Number.isFinite(r.currentPL),'finite '+tag);
+      if(k)assert(r.price>=rows[k-1].price,'sorted '+tag);
+      assert.equal(r.profitFill,Math.max(0,r.expiryPL),'profit fill '+tag);assert.equal(r.lossFill,Math.min(0,r.expiryPL),'loss fill '+tag);
+      const sum=legs.reduce((t,_,j)=>t+r['leg'+j],0);assert(Math.abs(sum-r.currentPL)<=.006*100*legs.reduce((t,l)=>t+l.contracts,0)+.05,'per-leg sum equals currentPL '+sum+' vs '+r.currentPL+' '+tag);
+      if(r.expiryPL===0&&k&&k<rows.length-1&&rows[k-1].expiryPL*rows[k+1].expiryPL<0)crossings++;
+    });
+    const price=+(spot*(.8+rnd()*.4)).toFixed(2),w=wi(legs,price,days,iv);
+    if(w){assert(Math.abs(w.perLeg.reduce((a,x)=>a+x,0)-w.pl)<1e-6,'what-if parts add up '+tag);assert.equal(w.pastExpiry,days>Math.min(...legs.filter(l=>l.type!=='Stock').map(l=>l.expiry),Infinity));}
+    const m=sm(legs,spot);
+    m.rows.forEach(r=>{assert.equal(r.values.length,m.days.length,'matrix width '+tag);r.values.forEach((v,c)=>{assert(Number.isFinite(v),'matrix finite '+tag);const e=legs.reduce((t,l)=>t+lp(l,r.spot,m.days[c],0),0);assert(Math.abs(v-e)<1e-6,'matrix cell equals leg sum '+tag);});});
+    assert(m.days.every((d,k)=>!k||d>=m.days[k-1]),'matrix days ascend '+tag);
+  }
+  assert(crossings>5,'breakeven crossings were exercised: '+crossings);
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
