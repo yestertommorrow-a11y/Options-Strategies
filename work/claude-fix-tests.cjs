@@ -1460,6 +1460,15 @@ test('AR125 the prompt/confirm dialog is height-capped and scrolls like the othe
   const others=[...html.matchAll(/ref=\{(?:panelRef|modalRef)\} role="dialog"[^>]*?className="([^"]*)"/g)];
   assert(others.length===2&&others.every(m=>/max-h-\[90vh\]/.test(m[1])&&/overflow-y-auto/.test(m[1])),'other dialogs unchanged');
 });
+test('AR126 on phones under 360px wide the dock stats get their own row instead of being ellipsised',()=>{
+  const m=html.match(/@media \(max-width: 359px\) \{([\s\S]*?)\n      \}/);
+  assert(m,'359px dock media block exists');
+  const b=m[1];
+  assert(/nav\[aria-label="Strategy quick view"\] \{ flex-wrap: wrap;/.test(b),'dock wraps');
+  assert(/\.dock-stats \{ flex: 1 1 100%;/.test(b),'stats take the full row');
+  assert(/\.dock-stats > div \{ flex: none; overflow: visible; text-overflow: clip; \}/.test(b),'stats are not clipped');
+  assert(/> button \{ flex: 1 1 0; \}/.test(b),'buttons share the second row');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

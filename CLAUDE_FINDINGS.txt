@@ -1281,3 +1281,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    The shared prompt/confirm dialog (set price, confirmations) had no height cap: with a long message it was 459px tall on a 375px
    screen, so its top and its Cancel/OK buttons were off-screen with no way to scroll.
    AR125: the dialog now has max-h-[90vh] overflow-y-auto like the other two. Browser-checked at 667x375: 336px tall, buttons reachable by scrolling.
+   ROUND 26 (branch autoresearch/dec12x, off main after PR #17)
+   Narrow-phone sweep at 320x568 (iPhone SE size). No sideways scroll; the Greeks table sits in its own horizontal scroller.
+   Defect: the bottom dock's stats column had ~94px for ~144px of text, so 'Max profit' and 'Max loss' values were cut to '$...' by .truncate.
+   AR126: under 360px the dock wraps: stats get a full row above the three buttons, nothing clipped. Browser-checked at 320: dock 83px (was 62),
+   all values visible, buttons 32px, page end still clears the dock. 360px and wider are unchanged.

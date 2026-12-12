@@ -149,6 +149,13 @@
         nav[aria-label="Strategy quick view"] .dock-stats > div { flex: none; overflow: visible; text-overflow: clip; }
         nav[aria-label="Strategy quick view"] button { padding-block: 4px; }
       }
+      /* Very narrow phones (320px): the stats get their own row above the buttons instead of being ellipsised */
+      @media (max-width: 359px) {
+        nav[aria-label="Strategy quick view"] { flex-wrap: wrap; row-gap: 4px; }
+        nav[aria-label="Strategy quick view"] .dock-stats { flex: 1 1 100%; display: flex; flex-wrap: wrap; column-gap: 14px; row-gap: 0; }
+        nav[aria-label="Strategy quick view"] .dock-stats > div { flex: none; overflow: visible; text-overflow: clip; }
+        nav[aria-label="Strategy quick view"] > button { flex: 1 1 0; }
+      }
       .chart-step:focus-visible { outline: 2px solid #00d09c; outline-offset: 1px; }
       .tap-28 { min-height: 28px; display: inline-flex; align-items: center; }
       /* AR17: Tailwind gray-500 text is about 3:1 on these dark panels (WCAG AA needs 4.5:1 for
