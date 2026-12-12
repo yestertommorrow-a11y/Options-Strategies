@@ -1188,3 +1188,6 @@ E. SUGGESTED ORDER OF FIXES
 5. The remaining LOW items.
 Re-run node run-review-checks.cjs plus the R1-R6 reproductions after each change, then do one
 real browser pass (desktop and 375px wide) before claiming the UI works.
+   ROUND 4 (branch autoresearch/dec12b, off main after PR #5)
+   AR108 Forced-colors (Windows High Contrast) CSS: controls and the dock keep outlines, focus ring stays
+        visible. Unit-checked only; not tested in a high-contrast browser.
