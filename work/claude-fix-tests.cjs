@@ -1441,6 +1441,10 @@ test('AR121 touch rule gives summaries, checkbox labels and the risk box a tap-s
   const m=html.match(/@media \(max-width: 639px\), \(pointer: coarse\) \{\s*details > summary \{[^}]*padding-block: 8px;[^}]*\}\s*label:has\(> input\[type="checkbox"\]\) \{[^}]*min-height: 28px;[^}]*\}\s*input\[aria-label="Risk budget in dollars"\] \{[^}]*min-height: 32px;/);
   assert(m,'touch rule present');assert(html.includes('aria-label="Risk budget in dollars"'),'risk input still labelled');
 });
+test('AR122 short landscape phones get a one-row dock',()=>{
+  assert(/@media \(orientation: landscape\) and \(max-height: 520px\) \{\s*nav\[aria-label="Strategy quick view"\] \{[^}]*padding-top: 4px !important;[^}]*\}\s*nav\[aria-label="Strategy quick view"\] \.dock-stats \{ display: flex;/.test(html),'landscape dock rule');
+  assert(html.includes('font-mono leading-tight dock-stats"'),'dock stats class on the stats block');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

@@ -1262,3 +1262,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    the Active strategy and Greeks-by-leg headers (16px), the two checkbox labels (16px) and the risk-budget box (26px).
    AR121: on phones/touch, details>summary gets 8px vertical padding, checkbox labels min-height 28px, risk-budget box
    min-height 32px. Re-sweep: no control under 28px, labels 28px, no overflow, screenshot looks right.
+   ROUND 22 (branch autoresearch/dec12t, off main after PR #13)
+   Landscape-phone sweep at 667x375: no sideways scroll on any tab, content clears the dock at the bottom, but the
+   fixed three-line dock took 62px (17% of the screen height).
+   AR122: on short landscape screens (max-height 520px) the dock stats sit in one row and the padding shrinks, so the dock is
+   37px; buttons stay 28px tall. Portrait is unchanged. Browser-checked: dock 37px, stats fit on one line, screenshot looks right.
