@@ -1658,6 +1658,14 @@
           return row;
         });
       };
+      // AR96: a 50% target / stop label sits at the side of the plot where the expiry curve ends
+      // farther from its line, so it never lands on the curve (portrait phones made this obvious).
+      const exitLabelPosition = (points, level, vertical) => {
+        const first = points && points.length ? points[0].expiryPL : NaN;
+        const last = points && points.length ? points[points.length - 1].expiryPL : NaN;
+        const side = Math.abs(first - level) > Math.abs(last - level) ? 'Left' : 'Right';
+        return `inside${vertical}${side}`;
+      };
       // AR49: Scenario Lab move ranges. Standard is the original grid; Narrow suits short-dated trades,
       // Wide suits volatile underlyings.
       const SCENARIO_RANGES = { narrow: [-.05,-.03,-.01,0,.01,.03,.05], standard: [-.2,-.1,-.05,0,.05,.1,.2], wide: [-.4,-.25,-.1,0,.1,.25,.4] };
@@ -2193,8 +2201,8 @@
                   {shownBreakevens.map((b,i) => <ReferenceLine key={b} x={b} stroke="#60a5fa" strokeDasharray="3 4" label={{value: `BE ${formatCurrency(b)}`, fill:'#93c5fd', fontSize:10, position:'insideTop', offset: 6 + beRows[i]*14}} />)}
                   {expMove && <ReferenceArea x1={expMove.lo} x2={expMove.hi} fill="#a78bfa" fillOpacity={0.08} stroke="#a78bfa" strokeOpacity={0.3} strokeDasharray="2 4" ifOverflow="hidden" />}
                   <ReferenceLine y={0} stroke="#444" strokeWidth={1} />
-                  {typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 && <ReferenceLine y={exitMetrics.maxProfit / 2} stroke="#5eead4" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% target', fill: '#5eead4', fontSize: 10, position: 'insideTopRight' }} />}
-                  {typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0 && <ReferenceLine y={exitMetrics.maxLoss / 2} stroke="#fda4af" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% stop', fill: '#fda4af', fontSize: 10, position: 'insideBottomRight' }} />}
+                  {typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 && <ReferenceLine y={exitMetrics.maxProfit / 2} stroke="#5eead4" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% target', fill: '#5eead4', fontSize: 10, position: exitLabelPosition(plotData, exitMetrics.maxProfit / 2, 'Top') }} />}
+                  {typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0 && <ReferenceLine y={exitMetrics.maxLoss / 2} stroke="#fda4af" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% stop', fill: '#fda4af', fontSize: 10, position: exitLabelPosition(plotData, exitMetrics.maxLoss / 2, 'Bottom') }} />}
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
                   <Line type="monotone" dataKey="currentPL" name="Theoretical" stroke="#ffc107" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
