@@ -1184,6 +1184,14 @@ test('AR96 50% target/stop labels move to the side where the curve ends farther 
   assert.equal(p(pts(-500,300),150,'Top'),'insideTopLeft','left end -650 is farther from 150 than right end 300 -> left');
   assert.equal(p([],10,'Top'),'insideTopRight','no data falls back to right');
   assert(html.includes("position: exitLabelPosition(plotData, exitMetrics.maxLoss / 2, 'Bottom')")&&html.includes("exitLabelPosition(plotData, exitMetrics.maxProfit / 2, 'Top')"),'labels use the helper');});
+test('AR97 gamma watch flags options within 2% of spot with 7 days or less left',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const gammaWatch','      // AR77: entry prices far')+';globalThis.g=gammaWatch;',ctx);const g=ctx.g;
+  const O=vm.runInContext('OptionType',ctx),A=vm.runInContext('ActionType',ctx);
+  const leg=(o)=>({id:'x',type:O.Call,action:A.Sell,strike:450,expiry:3,...o});
+  assert.equal(g([leg({})],450).length,1);assert(/Short Call 450 is within 0\.0% of spot with 3 days left/.test(g([leg({})],450)[0].text));
+  assert.equal(g([leg({expiry:8})],450).length,0,'8 days is outside');assert.equal(g([leg({strike:470})],450).length,0,'4.4% away');
+  assert.equal(g([leg({expiry:0})],450).length,0,'expired');assert.equal(g([leg({type:O.Stock})],450).length,0);assert(/1 day left/.test(g([leg({expiry:1,action:A.Buy})],450)[0].text)&&/^Long/.test(g([leg({action:A.Buy})],450)[0].text));
+  assert(html.includes('data-testid="gamma-watch"'),'rendered');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

@@ -2390,6 +2390,10 @@
         if (extrinsic >= 0.10 && l.expiry > 5) return null;
         return { id: l.id, text: `Short ${l.type} ${l.strike} is ${formatCurrency(intrinsic)} in the money with about ${formatCurrency(extrinsic)} of time value left${l.expiry <= 5 ? ` and ${l.expiry} day${l.expiry === 1 ? '' : 's'} to expiry` : ''}: early assignment is possible.` };
       }).filter(Boolean);
+      // AR97: gamma watch. Any option leg with 7 days or less left and a strike within 2% of spot moves
+      // fast for small underlying moves, so P/L can swing much more than the deltas suggest.
+      const gammaWatch = (legs, spot) => legs.filter(l => l.type !== OptionType.Stock && l.expiry > 0 && l.expiry <= 7 && spot > 0 && Math.abs(l.strike - spot) / spot <= 0.02).map(l => (
+        { id: l.id, text: `${l.action === ActionType.Sell ? 'Short' : 'Long'} ${l.type} ${l.strike} is within ${(Math.abs(l.strike - spot) / spot * 100).toFixed(1)}% of spot with ${l.expiry} day${l.expiry === 1 ? '' : 's'} left: gamma is high, so small moves swing P/L fast.` }));
       // AR77: entry prices far from the model at the leg's own IV (over 30% and over $0.20 a share)
       // are flagged as possible typos or stale quotes; also prices below intrinsic value.
       const priceCheck = (legs, spot, model) => legs.filter(l => l.type !== OptionType.Stock && l.expiry > 0).map(l => {
@@ -2441,6 +2445,7 @@
         const [sizeNote, setSizeNote] = useState(null);
         const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);
         const assignment = useMemo(() => assignmentRisk(legs, stockPrice, model), [legs, stockPrice, model]);
+        const gammaFlags = useMemo(() => gammaWatch(legs, stockPrice), [legs, stockPrice]);
         const priceFlags = useMemo(() => priceCheck(legs, stockPrice, model), [legs, stockPrice, model]);
         const addLeg = () => {
           const newLeg = {
@@ -2544,6 +2549,7 @@
                 {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
                 </div></details>
                 {assignment.length > 0 && <ul aria-label="Early assignment watch" className="basis-full text-amber-300 space-y-1 list-disc pl-5">{assignment.map(a => <li key={a.id}>{a.text}</li>)}</ul>}
+                {gammaFlags.length > 0 && <ul aria-label="Gamma watch" data-testid="gamma-watch" className="basis-full text-orange-300 space-y-1 list-disc pl-5">{gammaFlags.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
                 {priceFlags.length > 0 && <ul aria-label="Price check" className="text-sky-200 space-y-1 list-disc pl-5">{priceFlags.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
               </div>;
             })()}
