@@ -1210,3 +1210,6 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    AR109 randomized pricing property check (400 seeded cases): put-call parity with dividend yield, price bounds,
         price non-decreasing in volatility, implied-vol round trip. No pricing defect found; the check is a
         regression guard. Note: impliedVolFromPrice returns percent points, calculateOptionPrice takes a fraction.
+   ROUND 10 (branch autoresearch/dec12h, off dec12g)
+   AR110 randomized strategy check (150 seeded 1-4 leg strategies, 40 sampled prices each): every reported
+        breakeven has ~zero P/L, and finite max profit / max loss bound every sampled price. No defect found.
