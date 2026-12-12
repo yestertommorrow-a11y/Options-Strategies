@@ -1236,6 +1236,10 @@ test('AR105 fetch short-circuits when offline',()=>{
   const i=html.indexOf('const handleYahooFetch');const j=html.indexOf('getTradeData(',i);const seg=html.slice(i,j);
   assert(seg.includes('onLine === false')&&seg.indexOf('onLine')<seg.indexOf('setMarketLoading(true)'),'offline check precedes loading state');
   assert(seg.includes('Use Manual entry to set a price'));});
+test('AR106 manifest has a stable id, free orientation (portrait and landscape) and categories',()=>{
+  const m=JSON.parse(fs.readFileSync('outputs/manifest.webmanifest','utf8'));
+  assert.equal(m.id,'./optionstrat_color_lab.html');assert.equal(m.orientation,'any');assert.equal(m.lang,'en');assert(m.categories.includes('finance'));
+  assert(m.id.startsWith('./')&&m.scope==='./','id stays inside scope');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
