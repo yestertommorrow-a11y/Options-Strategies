@@ -1233,3 +1233,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
         manual price parsing accepts only plain positive decimals up to 100000 (full-width and Arabic-Indic digits
         are rejected), and every CSV cell has no stray separators, never starts with = + - @ once unquoted, and
         keeps its original content. No defect found.
+   ROUND 16 (branch autoresearch/dec12n, on top of dec12m)
+   AR116 randomized payoff chart data (200 seeded strategies): first real defect since round 4. generatePayoffData added
+        spot, strikes and grid points as separate x values, so a strike or spot within half a cent of a grid point gave
+        two chart points with the same displayed price (47 duplicates found). Fixed: one point per cent-rounded price,
+        spot and strikes win a clash. Browser check: chart renders (3 curves, 2 charts), no errors.

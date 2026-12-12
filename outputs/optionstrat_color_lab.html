@@ -510,9 +510,13 @@
         const optionLegs = legs.filter((l) => l.type !== OptionType.Stock);
         const nearestExpiry = optionLegs.length > 0 ? Math.min(...optionLegs.map((l) => l.expiry)) : 0;
         const data = [];
-        const chartPrices = [...new Set([currentPrice,
+        // AR116: one point per displayed (cent-rounded) price. Grid points go in first so spot and the strikes,
+        // where the payoff has its kinks, win a clash instead of leaving two points at the same x.
+        const byCent = new Map();
+        [...Array.from({length: steps + 1}, (_, i) => minPrice + i * stepSize),
           ...legs.filter(l => l.type !== OptionType.Stock && l.strike >= minPrice && l.strike <= maxPrice).map(l => l.strike),
-          ...Array.from({length: steps + 1}, (_, i) => minPrice + i * stepSize)])].sort((a,b) => a-b);
+          currentPrice].forEach(x => byCent.set(x.toFixed(2), x));
+        const chartPrices = [...byCent.values()].sort((a,b) => a-b);
         for (const price of chartPrices) {
           let expiryPL = 0;
           let currentPL = 0;
