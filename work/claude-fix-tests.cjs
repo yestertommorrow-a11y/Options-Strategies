@@ -1346,6 +1346,36 @@ test('AR114 randomized strategies: the copied summary never contains NaN, undefi
   }
   assert(longest>200,'summaries were non-trivial: '+longest);
 });
+test('AR115 randomized text inputs: manual price parsing is strict, CSV cells are injection-safe and parse back',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      // Manual underlying price','      // Local calendar date')+slice('      // D2: one CSV text cell','      // The table stays first')+';globalThis.pm=parseManualPrice;globalThis.cc=csvText;',ctx);
+  let seed=8086;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  const alpha=['0','1','5','9','.',',','$','-','+','=','@','e','E',' ','x','"','\n','\r','\t','a','Z','٣','１'];
+  let okNum=0,nullNum=0;
+  for(let i=0;i<4000;i++){
+    const str=Array.from({length:Math.floor(rnd()*9)},()=>pick(alpha)).join('');
+    const n=ctx.pm(str);
+    if(n===null)nullNum++;else{okNum++;assert(Number.isFinite(n)&&n>0&&n<=100000,'in range '+JSON.stringify(str)+' -> '+n);assert(/^\s*\$?[\d,]*\.?\d+\s*$/.test(str),'only plain decimals accepted: '+JSON.stringify(str));}
+    const cell=ctx.cc(str);let value=cell;
+    if(/^".*"$/s.test(cell)){value=cell.slice(1,-1).replace(/""/g,'"');}else assert(!/[",\r\n]/.test(cell),'unquoted cell has no separators '+JSON.stringify(cell));
+    assert(!/^[=+\-@]/.test(value),'formula start neutralised '+JSON.stringify(str)+' -> '+JSON.stringify(cell));
+    const stripped=value.startsWith("'")&&/^[=+\-@]/.test(str)?value.slice(1):value;assert.equal(stripped,str,'content preserved '+JSON.stringify(str));
+  }
+  assert(okNum>50&&nullNum>1000,'both parse outcomes occurred: '+okNum+'/'+nullNum);
+});
+test('AR116 randomized payoff chart data: finite, sorted, includes spot and every in-range strike, no duplicate prices',()=>{
+  const {gp}=vm.runInContext('({gp:generatePayoffData})',baseContext());
+  let seed=1999;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let dup=0;
+  for(let i=0;i<200;i++){
+    const spot=+(10+rnd()*900).toFixed(pick([0,1,2,3])),n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(spot*(.6+rnd()*.8)).toFixed(pick([0,1,2,3])),expiry:pick([0,3,30,90]),iv:5+rnd()*80,price:+(rnd()*20).toFixed(2),contracts:1+Math.floor(rnd()*3)}));
+    const days=pick([0,0,2,10]),range=pick([.2,.5,.8]),data=gp(legs,spot,days,pick([0,.1,-.1]),range,pick([40,100]));const tag=JSON.stringify({spot,legs,days,range});
+    assert(data.length>=41,'enough points '+tag);
+    data.forEach((d,k)=>{assert(Number.isFinite(d.price)&&Number.isFinite(d.expiryPL)&&Number.isFinite(d.currentPL),'finite '+tag);if(k)assert(d.price>=data[k-1].price,'sorted '+tag);if(k&&d.price===data[k-1].price)dup++;});
+    assert(data.some(d=>Math.abs(d.price-spot)<=.005),'spot present '+tag);
+    for(const l of legs)if(l.type!=='Stock'&&l.strike>=spot*(1-range)&&l.strike<=spot*(1+range))assert(data.some(d=>Math.abs(d.price-l.strike)<=.005),'strike '+l.strike+' present '+tag);
+  }
+  assert.equal(dup,0,'duplicate chart prices after rounding: '+dup);
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
