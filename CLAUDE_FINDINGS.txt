@@ -1220,3 +1220,11 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    AR112 randomized share-link check (120 strategies incl. unicode names, 5 random character corruptions each):
         round trips keep symbol, name (cut to 100), strikes, quantities and types; any corrupted link either
         fails with a normal error or still decodes to a valid 1-40 leg strategy. No defect found.
+   ROUND 13 (branch autoresearch/dec12k, off main after PR #9)
+   AR113 randomized strategy-import check (400 seeded imports with NaN, Infinity, huge, wrong-typed and missing
+        values): each is rejected with a clean message (never a TypeError or ReferenceError) or comes out with a
+        valid symbol, 1-40 legs, known types and actions, and finite in-bound numbers. No defect found.
+        The check asserts both outcomes occur, so it cannot pass by rejecting everything.
+   ROUND 14 (branch autoresearch/dec12l, off dec12k)
+   AR114 randomized summary check (150 seeded 1-4 leg strategies incl. same-day expiry and stock legs, real
+        metrics and Greeks): the copied summary text never contains NaN, undefined, Infinity or null. No defect found.
