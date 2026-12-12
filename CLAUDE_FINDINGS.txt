@@ -1191,3 +1191,7 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    ROUND 4 (branch autoresearch/dec12b, off main after PR #5)
    AR108 Forced-colors (Windows High Contrast) CSS: controls and the dock keep outlines, focus ring stays
         visible. Unit-checked only; not tested in a high-contrast browser.
+   ROUND 5 (branch autoresearch/dec12c, off main after PR #6)
+   AR97 now browser-verified: a share link with a Short SPY 451 Call, 3 days left, at spot 450 shows the
+        gamma watch line; the breakeven cushion (0.5x), dock P/L now and tab title all read $13.31 / agree.
+        No code change; this closes the AR97 "unit-checked only" gap.
