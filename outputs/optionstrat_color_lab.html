@@ -2895,9 +2895,11 @@
         for (const [id, top] of tops) if (Number.isFinite(top) && top <= viewportHeight * 0.4) active = id;
         return active;
       };
-      const dockFigures = metrics => ({
+      // AR103: the dock also shows P/L at today's spot (plNow), so it stays visible while scrolled away from the chart.
+      const dockFigures = (metrics, plNow) => ({
         profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
         loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
+        ...(Number.isFinite(plNow) ? { now: formatCurrency(plNow), nowTone: plNow > 0 ? 'gain' : plNow < 0 ? 'loss' : 'flat' } : {}),
       });
       // AR42: the line printed at the top of a PDF / paper copy.
       const printHeading = (symbol, spot, source, at = new Date()) =>
@@ -2965,8 +2967,8 @@
       // stays visible) so the legs are near the top; from lg up they start open. Users can toggle either.
       const startPanelsOpen = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
       const pricingGist = m => `${(m.rate * 100).toFixed(2).replace(/\.?0+$/, '')}% rate · ${(m.dividend * 100).toFixed(2).replace(/\.?0+$/, '')}% yield · ${formatCurrency(m.commission)}/contract · ${formatCurrency(m.slippage)} slippage`;
-      const MobileDock = ({ legs }) => {
-        const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
+      const MobileDock = ({ legs, spot }) => {
+        const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs), spot > 0 && legs.length ? legs.reduce((sum, l) => sum + calculateLegProfit(l, spot, 0, 0), 0) : NaN), [legs, spot]);
         const go = id => document.getElementById(id)?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' });
         const [active, setActive] = useState(null);
         useEffect(() => {
@@ -2980,6 +2982,7 @@
             <div className="flex-1 min-w-0 font-mono leading-tight">
               <div className="truncate"><span className="text-gray-400">Max profit </span><span className="text-tasty-accent">{f.profit}</span></div>
               <div className="truncate"><span className="text-gray-400">Max loss </span><span className="text-tasty-danger">{f.loss}</span></div>
+              {f.now && <div className="truncate" data-testid="dock-pl-now"><span className="text-gray-400">P/L now </span><span className={f.nowTone === 'gain' ? 'text-tasty-accent' : f.nowTone === 'loss' ? 'text-tasty-danger' : 'text-gray-200'}>{f.now}</span></div>}
             </div>
             {DOCK_SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)} aria-current={active === id ? 'location' : undefined}
               className={`tap-28 px-2.5 py-2 rounded font-semibold ${active === id ? 'bg-tasty-accent text-black' : 'bg-gray-800 text-gray-100'}`}>{label}</button>)}
@@ -3826,7 +3829,7 @@
                 )}
               </div>
             </main>
-            <MobileDock legs={legs} />
+            <MobileDock legs={legs} spot={currentPrice} />
 
             {/* Governance & verification modals */}
             {dialog && <AppDialog key={dialog.title} spec={dialog} onClose={() => setDialog(null)} />}

@@ -630,7 +630,7 @@ test('AR27 mobile dock: max profit / loss and jumps to every section it names, h
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.dock.dockFigures({maxProfit:1091,maxLoss:-2604}))),{profit:'$1,091.00',loss:'-$2,604.00'});
   assert.equal(ctx.dock.dockFigures({maxProfit:'Unlimited',maxLoss:-500}).profit,'Unlimited');
   for(const [id] of ctx.dock.DOCK_SECTIONS)assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1,'one target '+id);
-  assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} />'));
+  assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} spot={currentPrice} />'));
   assert(html.includes('min-h-screen pb-20 lg:pb-0'),'content is not hidden behind the dock');});
 
 test('AR28 what-if: P/L at a target price/day/IV, per-leg split, return on max risk',()=>{
@@ -1222,6 +1222,12 @@ test('AR102 marker value is interpolated on the chart series',()=>{
   assert.equal(v(pts,105),0);assert.equal(v(pts,110),10);assert.equal(v(pts,115,'expiryPL'),75);assert.equal(v(pts,99),null);assert.equal(v(pts,121),null);
   assert.equal(v([],100),null);assert.equal(v(pts,NaN),null);assert.equal(v([{price:1,currentPL:NaN},{price:2,currentPL:1}],1.5),null);
   assert(html.includes('ReferenceDot x={stockPrice} y={markerPL}')&&html.includes('ReferenceArea, ReferenceDot,'),'wired');});
+test('AR103 mobile dock shows P/L now',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const dockFigures','      // AR42')+';globalThis.df=dockFigures;',ctx);
+  const d=JSON.parse(JSON.stringify(ctx.df({maxProfit:5,maxLoss:-5},12.5)));assert.equal(d.now,'$12.50');assert.equal(d.nowTone,'gain');
+  assert.equal(ctx.df({maxProfit:5,maxLoss:-5},-3).nowTone,'loss');assert.equal(ctx.df({maxProfit:5,maxLoss:-5},0).nowTone,'flat');
+  assert.equal(ctx.df({maxProfit:5,maxLoss:-5},NaN).now,undefined);assert.equal(ctx.df({maxProfit:5,maxLoss:-5}).now,undefined);
+  assert(html.includes('<MobileDock legs={legs} spot={currentPrice} />')&&html.includes('data-testid="dock-pl-now"'),'wired');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
