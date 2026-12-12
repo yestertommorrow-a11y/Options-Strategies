@@ -1245,6 +1245,10 @@ test('AR107 tab title carries symbol and P/L now',()=>{
   assert.equal(p('SPY',12.5),'SPY +$12.50 · Color Lab');assert.equal(p('SPY',-3),'SPY -$3.00 · Color Lab');assert.equal(p('SPY',0),'SPY $0.00 · Color Lab');
   assert.equal(p('SPY',NaN),'SPY · Color Lab');assert.equal(p('',NaN),'OptionStrat Pro — Color Lab');
   assert(html.includes('document.title = pageTitle(symbol, pl)'),'wired');});
+test('AR108 forced-colors styles keep controls and focus visible',()=>{
+  const i=html.indexOf('@media (forced-colors: active)');assert(i>0);const css=html.slice(i,html.indexOf('</style>',i)>0?i+700:i+700);
+  for(const k of ['button, input, select, textarea','ButtonText','Highlight',':focus-visible','Strategy quick view'])assert(css.includes(k),k);
+  assert.equal((html.match(/@media \(forced-colors: active\)/g)||[]).length,1);});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

@@ -80,6 +80,13 @@
         .fs-controls { margin-bottom: 0 !important; }
       }
       body { background: #080e20; }
+      /* AR108: Windows High Contrast / forced colours: keep buttons, inputs and the dock outlined so they
+         stay recognisable once the system replaces our colours, and keep the focus ring visible. */
+      @media (forced-colors: active) {
+        button, input, select, textarea, nav[aria-label="Strategy quick view"] { border: 1px solid ButtonText; }
+        button[aria-current="location"], button[aria-pressed="true"] { outline: 2px solid Highlight; }
+        :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+      }
       .bg-black { background-color: #080e20; }
       header { background: linear-gradient(110deg,#111d39,#172044,#102e37) !important; }
       .bg-tasty-panel { background: linear-gradient(135deg,#18243c,#111b2e); border-color:#314460; border-radius:16px; }
