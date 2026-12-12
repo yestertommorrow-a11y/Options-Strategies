@@ -2990,6 +2990,18 @@
         );
       };
 
+      // AR104: true when the browser reports no network. Unknown (no navigator) counts as online.
+      const isOffline = nav => !!nav && nav.onLine === false;
+      const OFFLINE_NOTE = 'You are offline: live quotes are unavailable, but the demo, your legs, saved strategies and exports still work.';
+      const useOffline = () => {
+        const [off, setOff] = useState(() => isOffline(globalThis.navigator));
+        useEffect(() => {
+          const sync = () => setOff(isOffline(globalThis.navigator));
+          window.addEventListener('online', sync); window.addEventListener('offline', sync); sync();
+          return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync); };
+        }, []);
+        return off;
+      };
       const App = () => {
         // --- Core state ---
         const [symbol, setSymbol] = useState('SPY');
@@ -3593,8 +3605,10 @@
           return legs.reduce((acc, leg) => acc + calculateLegProfit(leg, currentPrice, horizon, 0), 0);
         }, [legs, currentPrice]);
 
+        const offline = useOffline();
         return (
           <div className="min-h-screen pb-20 lg:pb-0 bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
+            {offline && <div role="status" data-testid="offline-banner" className="bg-yellow-900/60 text-yellow-100 text-xs text-center px-3 py-1.5 border-b border-yellow-700">{OFFLINE_NOTE}</div>}
             {/* M3: sticky only from md up; on phones the ~140px header would cover a sixth of the screen. */}
             <header className="border-b border-gray-800 bg-tasty-dark p-4 md:sticky md:top-0 z-40 shadow-md">
               <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">

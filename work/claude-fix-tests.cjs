@@ -1228,6 +1228,10 @@ test('AR103 mobile dock shows P/L now',()=>{
   assert.equal(ctx.df({maxProfit:5,maxLoss:-5},-3).nowTone,'loss');assert.equal(ctx.df({maxProfit:5,maxLoss:-5},0).nowTone,'flat');
   assert.equal(ctx.df({maxProfit:5,maxLoss:-5},NaN).now,undefined);assert.equal(ctx.df({maxProfit:5,maxLoss:-5}).now,undefined);
   assert(html.includes('<MobileDock legs={legs} spot={currentPrice} />')&&html.includes('data-testid="dock-pl-now"'),'wired');});
+test('AR104 offline banner',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const isOffline','      const useOffline')+';globalThis.o=isOffline;',ctx);
+  assert.equal(ctx.o({onLine:false}),true);assert.equal(ctx.o({onLine:true}),false);assert.equal(ctx.o(undefined),false);assert.equal(ctx.o({}),false);
+  assert(html.includes('data-testid="offline-banner"')&&html.includes("window.addEventListener('offline', sync)"),'wired');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
