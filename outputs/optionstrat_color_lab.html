@@ -2804,7 +2804,7 @@
                     className="tap-28 ml-auto px-2 rounded normal-case tracking-normal font-semibold text-gray-300 hover:bg-gray-800">Back up all</button>
                 </h3>
                 {strategies.length > 2 && <div className="flex items-center gap-2 px-1">
-                  <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
+                  <input type="search" aria-label="Filter saved strategies" enterKeyHint="search" autoCorrect="off" spellCheck={false} placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
                     className="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded px-2.5 py-2 text-sm text-white" />
                   <select aria-label="Sort saved strategies" value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-gray-900 border border-gray-700 rounded px-1.5 py-2 text-xs text-gray-200">
                     <option value="newest">Newest</option><option value="name">Name</option><option value="symbol">Symbol</option><option value="plNow">P/L now</option>
@@ -3603,7 +3603,7 @@
                     <span className="hidden md:inline">Charter</span>
                   </button>
                   <div className="relative flex-1 md:w-48">
-                    <input type="text" aria-label="Ticker to fetch" value={draftSymbol} onChange={(e) => {invalidateQuote();setDraftSymbol(e.target.value.toUpperCase());}}
+                    <input type="text" aria-label="Ticker to fetch" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" value={draftSymbol} onChange={(e) => {invalidateQuote();setDraftSymbol(e.target.value.toUpperCase());}}
                       onKeyDown={(e) => { if (e.key === 'Enter') handleYahooFetch(); }}
                       className="w-full bg-gray-900 border border-gray-700 rounded-lg py-2 pl-10 pr-4 text-white focus:outline-none focus:border-tasty-accent transition-colors"
                       placeholder="Symbol (Enter = fetch)" />

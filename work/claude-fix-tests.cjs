@@ -1192,6 +1192,11 @@ test('AR97 gamma watch flags options within 2% of spot with 7 days or less left'
   assert.equal(g([leg({expiry:8})],450).length,0,'8 days is outside');assert.equal(g([leg({strike:470})],450).length,0,'4.4% away');
   assert.equal(g([leg({expiry:0})],450).length,0,'expired');assert.equal(g([leg({type:O.Stock})],450).length,0);assert(/1 day left/.test(g([leg({expiry:1,action:A.Buy})],450)[0].text)&&/^Long/.test(g([leg({action:A.Buy})],450)[0].text));
   assert(html.includes('data-testid="gamma-watch"'),'rendered');});
+test('AR98 phone keyboards: ticker box caps and no autocorrect, search box shows a search key',()=>{
+  const ti=html.indexOf('<input type="text" aria-label="Ticker to fetch"');assert(ti>0);const tick=html.slice(ti,ti+260);
+  assert(/autoCapitalize="characters"/.test(tick)&&/autoCorrect="off"/.test(tick)&&/spellCheck=\{false\}/.test(tick)&&/enterKeyHint="go"/.test(tick),tick);
+  const qi=html.indexOf('<input type="search" aria-label="Filter saved strategies"');assert(qi>0);const q=html.slice(qi,qi+200);
+  assert(/enterKeyHint="search"/.test(q)&&/autoCorrect="off"/.test(q),q);});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
