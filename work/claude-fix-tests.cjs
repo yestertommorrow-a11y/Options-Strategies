@@ -630,7 +630,7 @@ test('AR27 mobile dock: max profit / loss and jumps to every section it names, h
   assert.deepEqual(JSON.parse(JSON.stringify(ctx.dock.dockFigures({maxProfit:1091,maxLoss:-2604}))),{profit:'$1,091.00',loss:'-$2,604.00'});
   assert.equal(ctx.dock.dockFigures({maxProfit:'Unlimited',maxLoss:-500}).profit,'Unlimited');
   for(const [id] of ctx.dock.DOCK_SECTIONS)assert.equal((html.match(new RegExp(`id="${id}"`,'g'))||[]).length,1,'one target '+id);
-  assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} />'));
+  assert(html.includes('<nav aria-label="Strategy quick view" className="lg:hidden fixed bottom-0'));assert(html.includes('<MobileDock legs={legs} spot={currentPrice} />'));
   assert(html.includes('min-h-screen pb-20 lg:pb-0'),'content is not hidden behind the dock');});
 
 test('AR28 what-if: P/L at a target price/day/IV, per-leg split, return on max risk',()=>{
@@ -1184,6 +1184,67 @@ test('AR96 50% target/stop labels move to the side where the curve ends farther 
   assert.equal(p(pts(-500,300),150,'Top'),'insideTopLeft','left end -650 is farther from 150 than right end 300 -> left');
   assert.equal(p([],10,'Top'),'insideTopRight','no data falls back to right');
   assert(html.includes("position: exitLabelPosition(plotData, exitMetrics.maxLoss / 2, 'Bottom')")&&html.includes("exitLabelPosition(plotData, exitMetrics.maxProfit / 2, 'Top')"),'labels use the helper');});
+test('AR97 gamma watch flags options within 2% of spot with 7 days or less left',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const gammaWatch','      // AR77: entry prices far')+';globalThis.g=gammaWatch;',ctx);const g=ctx.g;
+  const O=vm.runInContext('OptionType',ctx),A=vm.runInContext('ActionType',ctx);
+  const leg=(o)=>({id:'x',type:O.Call,action:A.Sell,strike:450,expiry:3,...o});
+  assert.equal(g([leg({})],450).length,1);assert(/Short Call 450 is within 0\.0% of spot with 3 days left/.test(g([leg({})],450)[0].text));
+  assert.equal(g([leg({expiry:8})],450).length,0,'8 days is outside');assert.equal(g([leg({strike:470})],450).length,0,'4.4% away');
+  assert.equal(g([leg({expiry:0})],450).length,0,'expired');assert.equal(g([leg({type:O.Stock})],450).length,0);assert(/1 day left/.test(g([leg({expiry:1,action:A.Buy})],450)[0].text)&&/^Long/.test(g([leg({action:A.Buy})],450)[0].text));
+  assert(html.includes('data-testid="gamma-watch"'),'rendered');});
+test('AR98 phone keyboards: ticker box caps and no autocorrect, search box shows a search key',()=>{
+  const ti=html.indexOf('<input type="text" aria-label="Ticker to fetch"');assert(ti>0);const tick=html.slice(ti,ti+260);
+  assert(/autoCapitalize="characters"/.test(tick)&&/autoCorrect="off"/.test(tick)&&/spellCheck=\{false\}/.test(tick)&&/enterKeyHint="go"/.test(tick),tick);
+  const qi=html.indexOf('<input type="search" aria-label="Filter saved strategies"');assert(qi>0);const q=html.slice(qi,qi+200);
+  assert(/enterKeyHint="search"/.test(q)&&/autoCorrect="off"/.test(q),q);});
+test('AR99 copied summary lists assignment and gamma warnings as Watch lines',()=>{
+  assert(/watch\.map\(w => `Watch: \$\{w\}`\)/.test(html)&&html.includes('watch: [...assignmentRisk(legs, currentPrice, model), ...gammaWatch(legs, currentPrice)]'),'wired');
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  const out=ctx.st({...base,watch:['Short Call 450 is within 0.0% of spot','Second']}).split('\n');
+  assert(out.includes('Watch: Short Call 450 is within 0.0% of spot')&&out.includes('Watch: Second'),out.join('|'));
+  assert(!ctx.st(base).includes('Watch:'));});
+test('AR100 breakeven cushion is measured in expected moves',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const breakevenCushion','      // AR86: cash at entry')+';globalThis.b=breakevenCushion;',ctx);const b=ctx.b;
+  assert.equal(b([440,470],450,10),'Nearest breakeven is 1.0× the expected move from spot (outside the expected range)');
+  assert.equal(b([455],450,10),'Nearest breakeven is 0.5× the expected move from spot (inside the expected range)');
+  assert.equal(b([],450,10),null);assert.equal(b([455],450,0),null);assert.equal(b([455],0,10),null);assert.equal(b([NaN],450,10),null);
+  assert(html.includes('data-testid="be-vs-move"')&&html.includes('breakevenCushion(metrics.breakevens, spot, expectedMoveRange(legs, spot)?.move)'),'wired');});
+test('AR101 copied summary carries the breakeven cushion line',()=>{
+  assert(html.includes('cushion: breakevenCushion(sm.breakevens, currentPrice, expectedMoveRange(legs, currentPrice)?.move)'),'wired');
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  assert(ctx.st({...base,cushion:'Nearest breakeven is 0.9× the expected move from spot (inside the expected range)'}).includes('Nearest breakeven is 0.9×'));
+  assert(!ctx.st(base).includes('Nearest breakeven'));});
+test('AR102 marker value is interpolated on the chart series',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const valueAtPrice','      // AR57: exit-plan prices')+';globalThis.v=valueAtPrice;',ctx);const v=ctx.v;
+  const pts=[{price:100,currentPL:-10,expiryPL:0},{price:110,currentPL:10,expiryPL:50},{price:120,currentPL:30,expiryPL:100}];
+  assert.equal(v(pts,105),0);assert.equal(v(pts,110),10);assert.equal(v(pts,115,'expiryPL'),75);assert.equal(v(pts,99),null);assert.equal(v(pts,121),null);
+  assert.equal(v([],100),null);assert.equal(v(pts,NaN),null);assert.equal(v([{price:1,currentPL:NaN},{price:2,currentPL:1}],1.5),null);
+  assert(html.includes('ReferenceDot x={stockPrice} y={markerPL}')&&html.includes('ReferenceArea, ReferenceDot,'),'wired');});
+test('AR103 mobile dock shows P/L now',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const dockFigures','      // AR42')+';globalThis.df=dockFigures;',ctx);
+  const d=JSON.parse(JSON.stringify(ctx.df({maxProfit:5,maxLoss:-5},12.5)));assert.equal(d.now,'$12.50');assert.equal(d.nowTone,'gain');
+  assert.equal(ctx.df({maxProfit:5,maxLoss:-5},-3).nowTone,'loss');assert.equal(ctx.df({maxProfit:5,maxLoss:-5},0).nowTone,'flat');
+  assert.equal(ctx.df({maxProfit:5,maxLoss:-5},NaN).now,undefined);assert.equal(ctx.df({maxProfit:5,maxLoss:-5}).now,undefined);
+  assert(html.includes('<MobileDock legs={legs} spot={currentPrice} />')&&html.includes('data-testid="dock-pl-now"'),'wired');});
+test('AR104 offline banner',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const isOffline','      const useOffline')+';globalThis.o=isOffline;',ctx);
+  assert.equal(ctx.o({onLine:false}),true);assert.equal(ctx.o({onLine:true}),false);assert.equal(ctx.o(undefined),false);assert.equal(ctx.o({}),false);
+  assert(html.includes('data-testid="offline-banner"')&&html.includes("window.addEventListener('offline', sync)"),'wired');});
+test('AR105 fetch short-circuits when offline',()=>{
+  const i=html.indexOf('const handleYahooFetch');const j=html.indexOf('getTradeData(',i);const seg=html.slice(i,j);
+  assert(seg.includes('onLine === false')&&seg.indexOf('onLine')<seg.indexOf('setMarketLoading(true)'),'offline check precedes loading state');
+  assert(seg.includes('Use Manual entry to set a price'));});
+test('AR106 manifest has a stable id, free orientation (portrait and landscape) and categories',()=>{
+  const m=JSON.parse(fs.readFileSync('outputs/manifest.webmanifest','utf8'));
+  assert.equal(m.id,'./optionstrat_color_lab.html');assert.equal(m.orientation,'any');assert.equal(m.lang,'en');assert(m.categories.includes('finance'));
+  assert(m.id.startsWith('./')&&m.scope==='./','id stays inside scope');});
+test('AR107 tab title carries symbol and P/L now',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const pageTitle','      // AR104')+';globalThis.pt=pageTitle;',ctx);const p=ctx.pt;
+  assert.equal(p('SPY',12.5),'SPY +$12.50 · Color Lab');assert.equal(p('SPY',-3),'SPY -$3.00 · Color Lab');assert.equal(p('SPY',0),'SPY $0.00 · Color Lab');
+  assert.equal(p('SPY',NaN),'SPY · Color Lab');assert.equal(p('',NaN),'OptionStrat Pro — Color Lab');
+  assert(html.includes('document.title = pageTitle(symbol, pl)'),'wired');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

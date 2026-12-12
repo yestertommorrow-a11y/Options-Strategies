@@ -205,7 +205,7 @@
       } from 'lucide-react';
       import {
         ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis,
-        CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
+        CartesianGrid, Tooltip, ReferenceLine, ReferenceArea, ReferenceDot,
       } from 'recharts';
       import { GoogleGenAI } from '@google/genai';
 
@@ -1371,6 +1371,14 @@
         const pct = (breakeven / spot - 1) * 100;
         return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`;
       };
+      // AR100: how far the nearest breakeven is from spot, in expected moves (1 = one standard-deviation
+      // move to the first expiry). Under 1 means the breakeven sits inside the expected range.
+      const breakevenCushion = (breakevens, spot, move) => {
+        if (!(spot > 0) || !(move > 0) || !breakevens || !breakevens.length) return null;
+        const d = Math.min(...breakevens.filter(Number.isFinite).map(b => Math.abs(b - spot) / move));
+        if (!Number.isFinite(d)) return null;
+        return `Nearest breakeven is ${d.toFixed(1)}× the expected move from spot (${d < 1 ? 'inside' : 'outside'} the expected range)`;
+      };
       // AR86: cash at entry from the entry prices (100 shares per contract or stock lot), before
       // costs. Negative = a net debit paid, positive = a net credit received.
       const netEntry = legs => legs.reduce((sum, l) => sum + (l.action === ActionType.Buy ? -1 : 1) * l.price * 100 * l.contracts, 0);
@@ -1386,6 +1394,7 @@
       };
       const StrategySummary = ({ legs, spot }) => {
         const metrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
+        const cushion = useMemo(() => breakevenCushion(metrics.breakevens, spot, expectedMoveRange(legs, spot)?.move), [legs, spot, metrics]);
         const getRiskReward = () => {
           if (typeof metrics.maxProfit === 'string' || typeof metrics.maxLoss === 'string') return 'N/A';
           if (Math.abs(metrics.maxLoss) < 0.01) return 'Risk Free';
@@ -1418,6 +1427,7 @@
                 {metrics.breakevens.length > 0 ? metrics.breakevens.map((b) => formatCurrency(b)).join(', ') : 'None'}
               </div>
               {spot > 0 && metrics.breakevens.length > 0 && <div className="text-xs text-gray-400 mt-1 font-mono" data-testid="breakeven-distance">{metrics.breakevens.map(b => breakevenDistance(b, spot)).join(' / ')} from spot</div>}
+              {cushion && <div className="text-xs text-gray-400 mt-1" data-testid="be-vs-move">{cushion}</div>}
             </div>
             <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
               <div className="flex items-center gap-2 text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
@@ -1757,6 +1767,18 @@
         const pl = x => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, horizon, 0), 0);
         return { move, lo, hi, daysLeft, sigma, plLo: pl(lo), plHi: pl(hi) };
       };
+      // AR102: value of a chart series at one price, by linear interpolation between neighbouring points
+      // (null outside the charted range), for the "you are here" marker on the amber curve.
+      const valueAtPrice = (points, x, key = 'currentPL') => {
+        if (!points || points.length < 2 || !Number.isFinite(x)) return null;
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1], b = points[i];
+          if (x >= a.price && x <= b.price && Number.isFinite(a[key]) && Number.isFinite(b[key])) {
+            return b.price === a.price ? a[key] : a[key] + (b[key] - a[key]) * (x - a.price) / (b.price - a.price);
+          }
+        }
+        return null;
+      };
       // AR57: exit-plan prices. Where the simulated (amber) curve crosses a P/L level, nearest to spot on
       // each side, by linear interpolation between chart points.
       const levelCrossings = (points, spot, level, key = 'currentPL') => {
@@ -2045,6 +2067,7 @@
 
         useEffect(() => { setSimulatedDays(d => Math.min(d, maxExpiry)); }, [maxExpiry]);
         const stockDelta = useMemo(() => getStrategyGreeks(legs, stockPrice).delta, [legs, stockPrice]);
+        const markerPL = useMemo(() => valueAtPrice(data, stockPrice), [data, stockPrice]);
         const plotData = useMemo(() => (showStock ? withStockLine(data, stockPrice, stockDelta) : data), [showStock, data, stockPrice, stockDelta]);
         const legValues = [...(showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : []), ...(showStock ? plotData.map(d => d.stockPL) : [])];
         const minPL = Math.min(0,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
@@ -2204,6 +2227,7 @@
                   {typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 && <ReferenceLine y={exitMetrics.maxProfit / 2} stroke="#5eead4" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% target', fill: '#5eead4', fontSize: 10, position: exitLabelPosition(plotData, exitMetrics.maxProfit / 2, 'Top') }} />}
                   {typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0 && <ReferenceLine y={exitMetrics.maxLoss / 2} stroke="#fda4af" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% stop', fill: '#fda4af', fontSize: 10, position: exitLabelPosition(plotData, exitMetrics.maxLoss / 2, 'Bottom') }} />}
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
+                  {markerPL !== null && <ReferenceDot x={stockPrice} y={markerPL} r={4} fill="#ffc107" stroke="#0b1220" strokeWidth={2} ifOverflow="hidden" label={{ value: formatCurrency(markerPL), fill: '#ffc107', fontSize: 10, position: 'right' }} />}
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
                   <Line type="monotone" dataKey="currentPL" name="Theoretical" stroke="#ffc107" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
                   {showStock && <Line type="linear" dataKey="stockPL" name={`Stock, same delta (${stockDelta.toFixed(1)} sh)`} stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="8 3 2 3" dot={false} isAnimationActive={false} />}
@@ -2390,6 +2414,10 @@
         if (extrinsic >= 0.10 && l.expiry > 5) return null;
         return { id: l.id, text: `Short ${l.type} ${l.strike} is ${formatCurrency(intrinsic)} in the money with about ${formatCurrency(extrinsic)} of time value left${l.expiry <= 5 ? ` and ${l.expiry} day${l.expiry === 1 ? '' : 's'} to expiry` : ''}: early assignment is possible.` };
       }).filter(Boolean);
+      // AR97: gamma watch. Any option leg with 7 days or less left and a strike within 2% of spot moves
+      // fast for small underlying moves, so P/L can swing much more than the deltas suggest.
+      const gammaWatch = (legs, spot) => legs.filter(l => l.type !== OptionType.Stock && l.expiry > 0 && l.expiry <= 7 && spot > 0 && Math.abs(l.strike - spot) / spot <= 0.02).map(l => (
+        { id: l.id, text: `${l.action === ActionType.Sell ? 'Short' : 'Long'} ${l.type} ${l.strike} is within ${(Math.abs(l.strike - spot) / spot * 100).toFixed(1)}% of spot with ${l.expiry} day${l.expiry === 1 ? '' : 's'} left: gamma is high, so small moves swing P/L fast.` }));
       // AR77: entry prices far from the model at the leg's own IV (over 30% and over $0.20 a share)
       // are flagged as possible typos or stale quotes; also prices below intrinsic value.
       const priceCheck = (legs, spot, model) => legs.filter(l => l.type !== OptionType.Stock && l.expiry > 0).map(l => {
@@ -2441,6 +2469,7 @@
         const [sizeNote, setSizeNote] = useState(null);
         const [toolsOpen, setToolsOpen] = useState(startPanelsOpen);
         const assignment = useMemo(() => assignmentRisk(legs, stockPrice, model), [legs, stockPrice, model]);
+        const gammaFlags = useMemo(() => gammaWatch(legs, stockPrice), [legs, stockPrice]);
         const priceFlags = useMemo(() => priceCheck(legs, stockPrice, model), [legs, stockPrice, model]);
         const addLeg = () => {
           const newLeg = {
@@ -2544,6 +2573,7 @@
                 {sizeNote && <p role="status" data-testid="size-note" className="basis-full text-cyan-200">{sizeNote}</p>}
                 </div></details>
                 {assignment.length > 0 && <ul aria-label="Early assignment watch" className="basis-full text-amber-300 space-y-1 list-disc pl-5">{assignment.map(a => <li key={a.id}>{a.text}</li>)}</ul>}
+                {gammaFlags.length > 0 && <ul aria-label="Gamma watch" data-testid="gamma-watch" className="basis-full text-orange-300 space-y-1 list-disc pl-5">{gammaFlags.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
                 {priceFlags.length > 0 && <ul aria-label="Price check" className="text-sky-200 space-y-1 list-disc pl-5">{priceFlags.map(f => <li key={f.id}>{f.text}</li>)}</ul>}
               </div>;
             })()}
@@ -2798,7 +2828,7 @@
                     className="tap-28 ml-auto px-2 rounded normal-case tracking-normal font-semibold text-gray-300 hover:bg-gray-800">Back up all</button>
                 </h3>
                 {strategies.length > 2 && <div className="flex items-center gap-2 px-1">
-                  <input type="search" aria-label="Filter saved strategies" placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
+                  <input type="search" aria-label="Filter saved strategies" enterKeyHint="search" autoCorrect="off" spellCheck={false} placeholder="Filter by name, symbol or note" value={query} onChange={e => setQuery(e.target.value)}
                     className="flex-1 min-w-0 bg-gray-900 border border-gray-700 rounded px-2.5 py-2 text-sm text-white" />
                   <select aria-label="Sort saved strategies" value={sortKey} onChange={e => setSortKey(e.target.value)} className="bg-gray-900 border border-gray-700 rounded px-1.5 py-2 text-xs text-gray-200">
                     <option value="newest">Newest</option><option value="name">Name</option><option value="symbol">Symbol</option><option value="plNow">P/L now</option>
@@ -2865,9 +2895,11 @@
         for (const [id, top] of tops) if (Number.isFinite(top) && top <= viewportHeight * 0.4) active = id;
         return active;
       };
-      const dockFigures = metrics => ({
+      // AR103: the dock also shows P/L at today's spot (plNow), so it stays visible while scrolled away from the chart.
+      const dockFigures = (metrics, plNow) => ({
         profit: metrics.maxProfit === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxProfit),
         loss: metrics.maxLoss === 'Unlimited' ? 'Unlimited' : formatCurrency(metrics.maxLoss),
+        ...(Number.isFinite(plNow) ? { now: formatCurrency(plNow), nowTone: plNow > 0 ? 'gain' : plNow < 0 ? 'loss' : 'flat' } : {}),
       });
       // AR42: the line printed at the top of a PDF / paper copy.
       const printHeading = (symbol, spot, source, at = new Date()) =>
@@ -2879,7 +2911,7 @@
         return () => closed.forEach(d => { d.open = false; });
       };
       // AR48: plain-text summary for notes or chat: legs, key figures, Greeks, source and a not-advice line.
-      const strategySummaryText = ({ name, symbol, spot, source, legs, metrics, greeks, at = new Date(), beOverTime = [], net = null, pace = null }) => {
+      const strategySummaryText = ({ name, symbol, spot, source, legs, metrics, greeks, at = new Date(), beOverTime = [], net = null, pace = null, watch = [], cushion = null }) => {
         const money = v => (v === 'Unlimited' ? 'Unlimited' : formatCurrency(v));
         const leg = l => `- ${l.action === ActionType.Buy ? 'Buy' : 'Sell'} ${l.contracts} ${l.type === OptionType.Stock ? 'x 100 shares' : `${l.type} ${l.strike} exp ${l.expiry}d (IV ${l.iv}%)`} @ ${formatCurrency(l.price)}`;
         return [
@@ -2891,6 +2923,10 @@
           `Delta ${greeks.delta.toFixed(2)} · Gamma ${greeks.gamma.toFixed(4)} · Theta ${greeks.theta.toFixed(2)}/day · Vega ${greeks.vega.toFixed(2)}/IV pt`,
           // AR93: theta pace toward max profit, when supplied.
           ...(pace ? [pace] : []),
+          // AR101: nearest breakeven in expected moves, when supplied.
+          ...(cushion ? [cushion] : []),
+          // AR99: assignment and gamma warnings that the app shows on screen, one line each.
+          ...watch.map(w => `Watch: ${w}`),
           // AR68: breakevens on the way to expiry (modeled, IV unchanged), when supplied.
           ...(beOverTime.length ? [`Breakevens over time: ${beOverTime.map(r => `T+${r.day} ${r.breakevens.length ? r.breakevens.map(formatCurrency).join(' / ') : 'none'}`).join('; ')}`] : []),
           'Model estimates, not investment advice. Verify prices with your broker.',
@@ -2931,8 +2967,8 @@
       // stays visible) so the legs are near the top; from lg up they start open. Users can toggle either.
       const startPanelsOpen = () => typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches;
       const pricingGist = m => `${(m.rate * 100).toFixed(2).replace(/\.?0+$/, '')}% rate · ${(m.dividend * 100).toFixed(2).replace(/\.?0+$/, '')}% yield · ${formatCurrency(m.commission)}/contract · ${formatCurrency(m.slippage)} slippage`;
-      const MobileDock = ({ legs }) => {
-        const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs)), [legs]);
+      const MobileDock = ({ legs, spot }) => {
+        const f = useMemo(() => dockFigures(calculateStrategyMetrics(legs), spot > 0 && legs.length ? legs.reduce((sum, l) => sum + calculateLegProfit(l, spot, 0, 0), 0) : NaN), [legs, spot]);
         const go = id => document.getElementById(id)?.scrollIntoView({ behavior: (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'auto' : 'smooth'), block: 'start' });
         const [active, setActive] = useState(null);
         useEffect(() => {
@@ -2946,6 +2982,7 @@
             <div className="flex-1 min-w-0 font-mono leading-tight">
               <div className="truncate"><span className="text-gray-400">Max profit </span><span className="text-tasty-accent">{f.profit}</span></div>
               <div className="truncate"><span className="text-gray-400">Max loss </span><span className="text-tasty-danger">{f.loss}</span></div>
+              {f.now && <div className="truncate" data-testid="dock-pl-now"><span className="text-gray-400">P/L now </span><span className={f.nowTone === 'gain' ? 'text-tasty-accent' : f.nowTone === 'loss' ? 'text-tasty-danger' : 'text-gray-200'}>{f.now}</span></div>}
             </div>
             {DOCK_SECTIONS.map(([id, label]) => <button key={id} type="button" onClick={() => go(id)} aria-current={active === id ? 'location' : undefined}
               className={`tap-28 px-2.5 py-2 rounded font-semibold ${active === id ? 'bg-tasty-accent text-black' : 'bg-gray-800 text-gray-100'}`}>{label}</button>)}
@@ -2953,6 +2990,22 @@
         );
       };
 
+      // AR107: browser tab title with the symbol and today's P/L, so a pinned or background tab stays informative.
+      const pageTitle = (symbol, plNow) => Number.isFinite(plNow)
+        ? `${symbol} ${plNow > 0 ? '+' : ''}${formatCurrency(plNow)} · Color Lab`
+        : (symbol ? `${symbol} · Color Lab` : 'OptionStrat Pro — Color Lab');
+      // AR104: true when the browser reports no network. Unknown (no navigator) counts as online.
+      const isOffline = nav => !!nav && nav.onLine === false;
+      const OFFLINE_NOTE = 'You are offline: live quotes are unavailable, but the demo, your legs, saved strategies and exports still work.';
+      const useOffline = () => {
+        const [off, setOff] = useState(() => isOffline(globalThis.navigator));
+        useEffect(() => {
+          const sync = () => setOff(isOffline(globalThis.navigator));
+          window.addEventListener('online', sync); window.addEventListener('offline', sync); sync();
+          return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync); };
+        }, []);
+        return off;
+      };
       const App = () => {
         // --- Core state ---
         const [symbol, setSymbol] = useState('SPY');
@@ -3327,6 +3380,8 @@
           const sym = String(symArg != null ? symArg : draftSymbol).trim().toUpperCase();
           if (!sym) return;
           if (!/^[A-Z0-9.^/-]{1,20}$/.test(sym)) { setMarketError('Invalid ticker'); return; }
+          // AR105: no network, so say so at once instead of waiting for the request to fail.
+          if (globalThis.navigator && globalThis.navigator.onLine === false) { setMarketError('You are offline: live quotes are unavailable. Use Manual entry to set a price.'); return; }
           const ticket=++requestVersion.current;
           setMarketLoading(true);
           setMarketError(null);
@@ -3556,8 +3611,14 @@
           return legs.reduce((acc, leg) => acc + calculateLegProfit(leg, currentPrice, horizon, 0), 0);
         }, [legs, currentPrice]);
 
+        const offline = useOffline();
+        useEffect(() => {
+          const pl = legs.length && currentPrice > 0 ? legs.reduce((sum, l) => sum + calculateLegProfit(l, currentPrice, 0, 0), 0) : NaN;
+          document.title = pageTitle(symbol, pl);
+        }, [legs, currentPrice, symbol]);
         return (
           <div className="min-h-screen pb-20 lg:pb-0 bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
+            {offline && <div role="status" data-testid="offline-banner" className="bg-yellow-900/60 text-yellow-100 text-xs text-center px-3 py-1.5 border-b border-yellow-700">{OFFLINE_NOTE}</div>}
             {/* M3: sticky only from md up; on phones the ~140px header would cover a sixth of the screen. */}
             <header className="border-b border-gray-800 bg-tasty-dark p-4 md:sticky md:top-0 z-40 shadow-md">
               <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
@@ -3597,7 +3658,7 @@
                     <span className="hidden md:inline">Charter</span>
                   </button>
                   <div className="relative flex-1 md:w-48">
-                    <input type="text" aria-label="Ticker to fetch" value={draftSymbol} onChange={(e) => {invalidateQuote();setDraftSymbol(e.target.value.toUpperCase());}}
+                    <input type="text" aria-label="Ticker to fetch" autoCapitalize="characters" autoCorrect="off" spellCheck={false} enterKeyHint="go" value={draftSymbol} onChange={(e) => {invalidateQuote();setDraftSymbol(e.target.value.toUpperCase());}}
                       onKeyDown={(e) => { if (e.key === 'Enter') handleYahooFetch(); }}
                       className="w-full bg-gray-900 border border-gray-700 rounded-lg py-2 pl-10 pr-4 text-white focus:outline-none focus:border-tasty-accent transition-colors"
                       placeholder="Symbol (Enter = fetch)" />
@@ -3677,7 +3738,7 @@
                 </div><p className="text-xs text-gray-400 mt-3">Continuous dividend yield affects option valuation; stock dividend cashflows are excluded. P/L subtracts entry + closing commissions and slippage, including at expiry. Entry premiums stay fixed when assumptions change. Entry debit/credit excludes fees. Generated code must be checked against these assumptions.</p></details></section>
                 <div id="legs-section" className="flex flex-wrap gap-2 sm:gap-3 scroll-mt-4 text-sm sm:text-base"><button type="button" onClick={undo} disabled={!history.length} title="Undo leg edit (Ctrl+Z / Cmd+Z)" aria-keyshortcuts="Control+Z Meta+Z" aria-label="Undo leg edit" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Undo<span className="hidden sm:inline"> leg edit</span></button><button type="button" onClick={redo} disabled={!canRedo} title="Redo leg edit (Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" className="px-3 py-2 rounded bg-indigo-700 disabled:opacity-40">Redo</button>{installOffer && <button type="button" onClick={async () => { const r = await runInstallPrompt(installOffer); setInstallOffer(null); if (r === 'installed') alert('Installed. Open Color Lab from your home screen or app list; it also works offline.'); }} title="Install as an app (works offline)" className="px-3 py-2 rounded bg-teal-800">Install app</button>}<button type="button" onClick={() => window.print()} title="Print this analysis or save it as a PDF" className="px-3 py-2 rounded bg-slate-700">Print / PDF</button><button type="button" disabled={!legs.length} title="Copy a plain-text summary for notes or chat" className="px-3 py-2 rounded bg-slate-700 disabled:opacity-40" onClick={async () => {
                   const sm = calculateStrategyMetrics(legs), sg = getStrategyGreeks(legs, currentPrice);
-                  const text = strategySummaryText({ name: strategyType, symbol, spot: currentPrice, source: market?.source || underlyingSource, legs, metrics: sm, greeks: sg, beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs), pace: thetaPace(sg.theta, sm.maxProfit) });
+                  const text = strategySummaryText({ name: strategyType, symbol, spot: currentPrice, source: market?.source || underlyingSource, legs, metrics: sm, greeks: sg, beOverTime: breakevensOverTime(legs, currentPrice, chartRangePercent(legs, currentPrice)), net: netEntry(legs), pace: thetaPace(sg.theta, sm.maxProfit), watch: [...assignmentRisk(legs, currentPrice, model), ...gammaWatch(legs, currentPrice)].map(w => w.text), cushion: breakevenCushion(sm.breakevens, currentPrice, expectedMoveRange(legs, currentPrice)?.move) });
                   try { await navigator.clipboard.writeText(text); alert('Summary copied.'); } catch { setDialog({ title: 'Strategy summary', message: text, confirmLabel: 'Done', infoOnly: true, onOk: () => {} }); }
                 }}>Copy summary</button><button type="button" onClick={shareStrategy} disabled={!legs.length} title="Copy a link that reopens this strategy" aria-label="Copy share link" className="px-3 py-2 rounded bg-emerald-800 disabled:opacity-40"><span className="hidden sm:inline">Copy share link</span><span className="sm:hidden">Share link</span></button><label className="px-3 py-2 rounded bg-cyan-900 cursor-pointer">Import<span className="hidden sm:inline"> strategy</span> JSON<input aria-label="Import strategy JSON" type="file" accept=".json,application/json" onChange={importStrategy} className="hidden"/></label></div>
                 <StrategyBuilder legs={legs} setLegs={(next) => { setLegs(next); setStrategyType(StrategyTemplate.Custom); }} stockPrice={currentPrice}
@@ -3792,7 +3853,7 @@
                 )}
               </div>
             </main>
-            <MobileDock legs={legs} />
+            <MobileDock legs={legs} spot={currentPrice} />
 
             {/* Governance & verification modals */}
             {dialog && <AppDialog key={dialog.title} spec={dialog} onClose={() => setDialog(null)} />}
