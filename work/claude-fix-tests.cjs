@@ -1334,6 +1334,18 @@ test('AR113 randomized strategy import: hostile values are rejected or come out 
   }
   assert(acc>5&&rej>100,'exercised both outcomes: '+acc+' accepted, '+rej+' rejected');
 });
+test('AR114 randomized strategies: the copied summary never contains NaN, undefined, Infinity or null',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;globalThis.cm=calculateStrategyMetrics;globalThis.gg=getStrategyGreeks;',ctx);
+  let seed=2468;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let longest=0;
+  for(let i=0;i<150;i++){
+    const spot=+(20+rnd()*700).toFixed(2),n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Stock','Call','Put']),action:pick(['Buy','Sell']),strike:+(spot*(.7+rnd()*.6)).toFixed(2),expiry:pick([0,1,7,30,45,90,400]),iv:+(5+rnd()*90).toFixed(1),price:+(rnd()*25).toFixed(2),contracts:1+Math.floor(rnd()*4)}));
+    ctx.a={name:pick(['Custom','Iron Condor']),symbol:'SPY',spot,source:'Test',legs,metrics:vm.runInContext('cm',ctx)(legs),greeks:vm.runInContext('gg',ctx)(legs,spot)};
+    const text=vm.runInContext('st(a)',ctx);longest=Math.max(longest,text.length);
+    const m=/NaN|undefined|Infinity|\bnull\b/.exec(text);assert(!m,'bad token '+(m&&m[0])+' in summary for '+JSON.stringify(legs)+'\n'+text);
+  }
+  assert(longest>200,'summaries were non-trivial: '+longest);
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

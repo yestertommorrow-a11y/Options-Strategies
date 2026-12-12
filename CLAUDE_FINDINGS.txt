@@ -1225,3 +1225,6 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
         values): each is rejected with a clean message (never a TypeError or ReferenceError) or comes out with a
         valid symbol, 1-40 legs, known types and actions, and finite in-bound numbers. No defect found.
         The check asserts both outcomes occur, so it cannot pass by rejecting everything.
+   ROUND 14 (branch autoresearch/dec12l, off dec12k)
+   AR114 randomized summary check (150 seeded 1-4 leg strategies incl. same-day expiry and stock legs, real
+        metrics and Greeks): the copied summary text never contains NaN, undefined, Infinity or null. No defect found.
