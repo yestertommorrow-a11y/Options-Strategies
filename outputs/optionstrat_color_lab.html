@@ -136,6 +136,12 @@
       /* AR120: the time and IV sliders draw a 4px track; on phones/touch the padding makes the grab area ~28px tall
          while background-clip keeps the track itself thin. */
       @media (max-width: 639px), (pointer: coarse) { .sim-range { box-sizing: content-box; padding: 12px 0; background-clip: content-box; } }
+      /* AR121: on phones/touch, collapsible headers, checkbox labels and the risk-budget box reach a ~28-32px tap height. */
+      @media (max-width: 639px), (pointer: coarse) {
+        details > summary { padding-block: 8px; }
+        label:has(> input[type="checkbox"]) { min-height: 28px; align-items: center; }
+        input[aria-label="Risk budget in dollars"] { min-height: 32px; }
+      }
       .chart-step:focus-visible { outline: 2px solid #00d09c; outline-offset: 1px; }
       .tap-28 { min-height: 28px; display: inline-flex; align-items: center; }
       /* AR17: Tailwind gray-500 text is about 3:1 on these dark panels (WCAG AA needs 4.5:1 for

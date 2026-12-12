@@ -1437,6 +1437,10 @@ test('AR120 time and IV sliders get a touch-sized grab area without a thicker tr
   assert(/@media \(max-width: 639px\), \(pointer: coarse\) \{ \.sim-range \{[^}]*padding: 12px 0;[^}]*background-clip: content-box;/.test(html),'padding and clip rule');
   for(const lab of ['aria-label="Days passed" type="range"','aria-label="IV shift in percentage points" type="range"']){const i=html.indexOf(lab);assert(i>0,lab);const line=html.slice(i,html.indexOf('/>',i));assert(/ h-1 sim-range /.test(line),'slider keeps h-1 track and has sim-range: '+lab);}
 });
+test('AR121 touch rule gives summaries, checkbox labels and the risk box a tap-sized height',()=>{
+  const m=html.match(/@media \(max-width: 639px\), \(pointer: coarse\) \{\s*details > summary \{[^}]*padding-block: 8px;[^}]*\}\s*label:has\(> input\[type="checkbox"\]\) \{[^}]*min-height: 28px;[^}]*\}\s*input\[aria-label="Risk budget in dollars"\] \{[^}]*min-height: 32px;/);
+  assert(m,'touch rule present');assert(html.includes('aria-label="Risk budget in dollars"'),'risk input still labelled');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

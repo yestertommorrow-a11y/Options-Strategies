@@ -1257,3 +1257,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    and IV-shift sliders had a 64x4px hit area. AR120: on phones/touch (max-width 639px or coarse pointer) .sim-range adds
    12px vertical padding with background-clip content-box, so the grab area is 28px tall and the track is still thin.
    Verified in the browser at 320px: 28px tall, no overflow, track unchanged in a screenshot.
+   ROUND 21 (branch autoresearch/dec12s, off main after PR #12)
+   Browser tap-target sweep at 375px over home, Legs, Chart and Scenarios: no sideways scroll; four controls under 28px:
+   the Active strategy and Greeks-by-leg headers (16px), the two checkbox labels (16px) and the risk-budget box (26px).
+   AR121: on phones/touch, details>summary gets 8px vertical padding, checkbox labels min-height 28px, risk-budget box
+   min-height 32px. Re-sweep: no control under 28px, labels 28px, no overflow, screenshot looks right.
