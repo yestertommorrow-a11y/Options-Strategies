@@ -1314,6 +1314,26 @@ test('AR112 randomized share links: round trip preserves legs, and corrupted lin
   }
   assert(ok===120&&rejected>0,'exercised '+ok+' round trips, '+rejected+' rejected, '+accepted+' still valid');
 });
+test('AR113 randomized strategy import: hostile values are rejected or come out finite and in bounds',()=>{
+  const ctx=featureCtx();let seed=31337;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  const bad=()=>pick([null,undefined,NaN,Infinity,-Infinity,-1,0,1e308,-1e308,'12','abc','',true,[],{},[1],{a:1},1e-9,9999999,.5,100,450.25]);
+  const junk=()=>bad();const g=(v,w=.85)=>rnd()<w?v:bad();
+  let acc=0,rej=0;
+  for(let i=0;i<400;i++){
+    const val={symbol:g('SPY',.7),timestamp:g(Date.now()),underlyingPrice:g(450.5),underlyingIv:g(20),
+      model:pick([undefined,{},{rate:g(.05),dividend:g(.01),commission:g(.65)}]),
+      legs:g(Array.from({length:1+Math.floor(rnd()*3)},()=>({type:g(pick(['Call','Put','Stock'])),action:g(pick(['Buy','Sell'])),strike:g(100),expiry:g(30),iv:g(20),price:g(2.5),contracts:g(1)})),.8)};
+    ctx.v=val;
+    try{
+      const r=vm.runInContext('validateStrategyImport(v)',ctx);acc++;
+      assert(/^[A-Z0-9.^/-]{1,20}$/.test(r.symbol),'symbol '+r.symbol);assert(r.legs.length>=1&&r.legs.length<=40,'leg count');
+      for(const l of r.legs){for(const k of ['strike','expiry','iv','price','contracts'])assert(Number.isFinite(l[k]),k+' finite '+JSON.stringify(l));
+        assert(['Call','Put','Stock'].includes(l.type)&&['Buy','Sell'].includes(l.action),'enums '+JSON.stringify(l));assert(l.contracts>0&&l.strike>=0&&l.price>=0,'bounds '+JSON.stringify(l));}
+      for(const k of Object.keys(r.model))assert(Number.isFinite(r.model[k]),'model '+k);
+    }catch(e){assert(e&&typeof e.message==='string'&&!/is not defined|Cannot read|is not a function|undefined/.test(e.message),'clean rejection, got: '+(e&&e.message));rej++;}
+  }
+  assert(acc>5&&rej>100,'exercised both outcomes: '+acc+' accepted, '+rej+' rejected');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
