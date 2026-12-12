@@ -1195,3 +1195,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    AR97 now browser-verified: a share link with a Short SPY 451 Call, 3 days left, at spot 450 shows the
         gamma watch line; the breakeven cushion (0.5x), dock P/L now and tab title all read $13.31 / agree.
         No code change; this closes the AR97 "unit-checked only" gap.
+   ROUND 6 (branch autoresearch/dec12d, off main after PR #7)
+   Browser-verified, no code change: AR99 and AR101 (copied summary of the gamma-test share link has the
+        "Nearest breakeven is 0.5x..." line and a "Watch: Short Call 451..." line, in that order) and
+        AR105 (with the browser faked offline, the refresh button shows the offline message and no spinner).
+        Still unverified in a browser: AR98 (phone keyboards), AR106 (manifest), AR108 (forced colours).
