@@ -1200,3 +1200,9 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
         "Nearest breakeven is 0.5x..." line and a "Watch: Short Call 451..." line, in that order) and
         AR105 (with the browser faked offline, the refresh button shows the offline message and no spinner).
         Still unverified in a browser: AR98 (phone keyboards), AR106 (manifest), AR108 (forced colours).
+   ROUND 7 (branch autoresearch/dec12e, off dec12d)
+   Browser-verified, no code change: AR98 (ticker input has enterkeyhint=go, numeric fields inputmode=decimal),
+        AR106 (manifest served with id, orientation, lang, categories and linked from the page),
+        AR108 (the forced-colors media block with 3 rules is present in the loaded stylesheet).
+        Not possible here: rendering under real Windows High Contrast or installing the PWA.
+        No unverified features remain except those two device-only checks.
