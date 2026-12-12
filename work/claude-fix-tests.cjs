@@ -1204,6 +1204,12 @@ test('AR99 copied summary lists assignment and gamma warnings as Watch lines',()
   const out=ctx.st({...base,watch:['Short Call 450 is within 0.0% of spot','Second']}).split('\n');
   assert(out.includes('Watch: Short Call 450 is within 0.0% of spot')&&out.includes('Watch: Second'),out.join('|'));
   assert(!ctx.st(base).includes('Watch:'));});
+test('AR100 breakeven cushion is measured in expected moves',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const breakevenCushion','      // AR86: cash at entry')+';globalThis.b=breakevenCushion;',ctx);const b=ctx.b;
+  assert.equal(b([440,470],450,10),'Nearest breakeven is 1.0× the expected move from spot (outside the expected range)');
+  assert.equal(b([455],450,10),'Nearest breakeven is 0.5× the expected move from spot (inside the expected range)');
+  assert.equal(b([],450,10),null);assert.equal(b([455],450,0),null);assert.equal(b([455],0,10),null);assert.equal(b([NaN],450,10),null);
+  assert(html.includes('data-testid="be-vs-move"')&&html.includes('breakevenCushion(metrics.breakevens, spot, expectedMoveRange(legs, spot)?.move)'),'wired');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

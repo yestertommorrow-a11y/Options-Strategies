@@ -1371,6 +1371,14 @@
         const pct = (breakeven / spot - 1) * 100;
         return `${pct >= 0 ? '+' : '−'}${Math.abs(pct).toFixed(1)}%`;
       };
+      // AR100: how far the nearest breakeven is from spot, in expected moves (1 = one standard-deviation
+      // move to the first expiry). Under 1 means the breakeven sits inside the expected range.
+      const breakevenCushion = (breakevens, spot, move) => {
+        if (!(spot > 0) || !(move > 0) || !breakevens || !breakevens.length) return null;
+        const d = Math.min(...breakevens.filter(Number.isFinite).map(b => Math.abs(b - spot) / move));
+        if (!Number.isFinite(d)) return null;
+        return `Nearest breakeven is ${d.toFixed(1)}× the expected move from spot (${d < 1 ? 'inside' : 'outside'} the expected range)`;
+      };
       // AR86: cash at entry from the entry prices (100 shares per contract or stock lot), before
       // costs. Negative = a net debit paid, positive = a net credit received.
       const netEntry = legs => legs.reduce((sum, l) => sum + (l.action === ActionType.Buy ? -1 : 1) * l.price * 100 * l.contracts, 0);
@@ -1386,6 +1394,7 @@
       };
       const StrategySummary = ({ legs, spot }) => {
         const metrics = useMemo(() => calculateStrategyMetrics(legs), [legs]);
+        const cushion = useMemo(() => breakevenCushion(metrics.breakevens, spot, expectedMoveRange(legs, spot)?.move), [legs, spot, metrics]);
         const getRiskReward = () => {
           if (typeof metrics.maxProfit === 'string' || typeof metrics.maxLoss === 'string') return 'N/A';
           if (Math.abs(metrics.maxLoss) < 0.01) return 'Risk Free';
@@ -1418,6 +1427,7 @@
                 {metrics.breakevens.length > 0 ? metrics.breakevens.map((b) => formatCurrency(b)).join(', ') : 'None'}
               </div>
               {spot > 0 && metrics.breakevens.length > 0 && <div className="text-xs text-gray-400 mt-1 font-mono" data-testid="breakeven-distance">{metrics.breakevens.map(b => breakevenDistance(b, spot)).join(' / ')} from spot</div>}
+              {cushion && <div className="text-xs text-gray-400 mt-1" data-testid="be-vs-move">{cushion}</div>}
             </div>
             <div className="bg-tasty-panel p-4 rounded-lg border border-gray-700">
               <div className="flex items-center gap-2 text-gray-400 text-xs font-bold uppercase tracking-wider mb-2">
