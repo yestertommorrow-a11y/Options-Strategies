@@ -1216,3 +1216,7 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    ROUND 11 (branch autoresearch/dec12i, off main after PR #8)
    AR111 randomized Greeks check (300 seeded calls/puts, half with dividend yield): delta, gamma, vega (per vol
         point) and theta (per day) match finite differences of the model price. No defect found.
+   ROUND 12 (branch autoresearch/dec12j, off dec12i)
+   AR112 randomized share-link check (120 strategies incl. unicode names, 5 random character corruptions each):
+        round trips keep symbol, name (cut to 100), strikes, quantities and types; any corrupted link either
+        fails with a normal error or still decodes to a valid 1-40 leg strategy. No defect found.
