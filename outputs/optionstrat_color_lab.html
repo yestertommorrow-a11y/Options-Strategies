@@ -145,7 +145,8 @@
       /* AR122: on short landscape phones the three-line dock shrinks to one row so it uses ~38px instead of ~62px of the screen. */
       @media (orientation: landscape) and (max-height: 520px) {
         nav[aria-label="Strategy quick view"] { padding-top: 4px !important; padding-bottom: max(4px, env(safe-area-inset-bottom)) !important; }
-        nav[aria-label="Strategy quick view"] .dock-stats { display: flex; gap: 14px; white-space: nowrap; overflow: hidden; }
+        nav[aria-label="Strategy quick view"] .dock-stats { display: flex; flex-wrap: wrap; align-content: center; column-gap: 14px; row-gap: 0; }
+        nav[aria-label="Strategy quick view"] .dock-stats > div { flex: none; overflow: visible; text-overflow: clip; }
         nav[aria-label="Strategy quick view"] button { padding-block: 4px; }
       }
       .chart-step:focus-visible { outline: 2px solid #00d09c; outline-offset: 1px; }

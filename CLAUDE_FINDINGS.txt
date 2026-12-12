@@ -1267,3 +1267,7 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    fixed three-line dock took 62px (17% of the screen height).
    AR122: on short landscape screens (max-height 520px) the dock stats sit in one row and the padding shrinks, so the dock is
    37px; buttons stay 28px tall. Portrait is unchanged. Browser-checked: dock 37px, stats fit on one line, screenshot looks right.
+   ROUND 23 (branch autoresearch/dec12u, off main after PR #14)
+   Very small landscape phone (568x320): the AR122 one-row dock truncated the numbers ("$66...", "-$1,58...") because the three
+   items shrank to fit. AR123: the stats now wrap (flex-wrap, no clipping, items keep their full width), so at 568px they
+   take two short lines. Browser-checked: nothing cut off, dock 39px (was 37px at 667px), buttons 28px, no sideways scroll.

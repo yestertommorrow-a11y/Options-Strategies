@@ -1445,6 +1445,10 @@ test('AR122 short landscape phones get a one-row dock',()=>{
   assert(/@media \(orientation: landscape\) and \(max-height: 520px\) \{\s*nav\[aria-label="Strategy quick view"\] \{[^}]*padding-top: 4px !important;[^}]*\}\s*nav\[aria-label="Strategy quick view"\] \.dock-stats \{ display: flex;/.test(html),'landscape dock rule');
   assert(html.includes('font-mono leading-tight dock-stats"'),'dock stats class on the stats block');
 });
+test('AR123 landscape dock stats wrap instead of truncating on very small phones',()=>{
+  assert(/\.dock-stats \{ display: flex; flex-wrap: wrap;[^}]*row-gap: 0;[^}]*\}\s*nav\[aria-label="Strategy quick view"\] \.dock-stats > div \{ flex: none; overflow: visible; text-overflow: clip; \}/.test(html),'wrap rule');
+  assert(!/\.dock-stats \{[^}]*overflow: hidden/.test(html),'stats block is not clipped');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
