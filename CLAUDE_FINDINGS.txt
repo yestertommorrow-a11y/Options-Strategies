@@ -1228,3 +1228,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    ROUND 14 (branch autoresearch/dec12l, off dec12k)
    AR114 randomized summary check (150 seeded 1-4 leg strategies incl. same-day expiry and stock legs, real
         metrics and Greeks): the copied summary text never contains NaN, undefined, Infinity or null. No defect found.
+   ROUND 15 (branch autoresearch/dec12m, off main after PR #10)
+   AR115 randomized text-input check (4000 seeded strings from digits, signs, quotes, newlines and unicode digits):
+        manual price parsing accepts only plain positive decimals up to 100000 (full-width and Arabic-Indic digits
+        are rejected), and every CSV cell has no stray separators, never starts with = + - @ once unquoted, and
+        keeps its original content. No defect found.
