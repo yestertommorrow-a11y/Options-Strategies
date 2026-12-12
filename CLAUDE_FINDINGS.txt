@@ -860,6 +860,9 @@ Browser check (2026-11-22, Claude desktop app's built-in Chromium pane):
         not scroll, so the x-axis, legend, breakeven table and notes were cut off. The overlay now
         scrolls (overflow-y-auto), the panel is not stretched, padding is smaller on phones, and the
         chart is 100dvh-140px with a 320px minimum.
+   AR96 The "50% target" / "50% stop" labels were fixed at the right edge and could sit on the curve.
+        exitLabelPosition() now puts each label on the side where the expiry curve ends farther
+        from that line (ties go right). Checked: Long Put puts the stop label on the left.
    ROUND 2 END (2026-12-04): AR25-AR93 all kept, none discarded; logic checks 165 -> 234, all
         passing. Stopped at about 91-92% of the 5-hour window, estimated from pace: the last
         reading was 86%, and later reads returned "unavailable". Every kept feature was checked in

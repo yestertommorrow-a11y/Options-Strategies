@@ -1176,6 +1176,14 @@ test('AR95 portrait full screen scrolls: overlay overflow-y-auto, panel not stre
   assert(html.includes('fs-overlay fixed inset-0 z-[100] bg-black/95 backdrop-blur-xl flex flex-col p-3 sm:p-6 overflow-y-auto overscroll-contain'));
   assert(html.includes('max-w-7xl mx-auto w-full flex-none sm:flex-1 flex flex-col'));assert(html.includes('fs-panel bg-tasty-panel p-4 sm:p-6 rounded-2xl border border-gray-700 shadow-2xl flex-none sm:flex-1 flex flex-col'));});
 
+test('AR96 50% target/stop labels move to the side where the curve ends farther away',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const exitLabelPosition','      // AR49: Scenario Lab move ranges')+';globalThis.p=exitLabelPosition;',ctx);const p=ctx.p;
+  const pts=(a,b)=>[{expiryPL:a},{expiryPL:b}];
+  assert.equal(p(pts(-500,300),-250,'Bottom'),'insideBottomRight','|-500+250|=250 > |300+250|? no: 250<550 so left end is nearer -> right');
+  assert.equal(p(pts(300,-500),-250,'Bottom'),'insideBottomLeft','loss on the right end -> label goes left');
+  assert.equal(p(pts(-500,300),150,'Top'),'insideTopLeft','left end -650 is farther from 150 than right end 300 -> left');
+  assert.equal(p([],10,'Top'),'insideTopRight','no data falls back to right');
+  assert(html.includes("position: exitLabelPosition(plotData, exitMetrics.maxLoss / 2, 'Bottom')")&&html.includes("exitLabelPosition(plotData, exitMetrics.maxProfit / 2, 'Top')"),'labels use the helper');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
