@@ -1453,6 +1453,13 @@ test('AR124 header controls wrap at tablet widths instead of overflowing',()=>{
   assert(html.includes('flex flex-col md:flex-row md:flex-wrap justify-between items-center gap-4'),'header row wraps');
   assert(html.includes('flex items-center gap-3 w-full md:w-auto md:flex-wrap md:justify-end'),'header controls wrap');
 });
+test('AR125 the prompt/confirm dialog is height-capped and scrolls like the other two dialogs',()=>{
+  const dialogs=[...html.matchAll(/role="dialog"[^>]*?className="([^"]*)"|className="([^"]*)"[^>]*?role="dialog"/g)];
+  const form=html.match(/<form ref=\{formRef\} role="dialog"[\s\S]*?className="([^"]*)">/);
+  assert(form,'app dialog found');assert(/max-h-\[90vh\]/.test(form[1])&&/overflow-y-auto/.test(form[1]),'app dialog caps height and scrolls');
+  const others=[...html.matchAll(/ref=\{(?:panelRef|modalRef)\} role="dialog"[^>]*?className="([^"]*)"/g)];
+  assert(others.length===2&&others.every(m=>/max-h-\[90vh\]/.test(m[1])&&/overflow-y-auto/.test(m[1])),'other dialogs unchanged');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
