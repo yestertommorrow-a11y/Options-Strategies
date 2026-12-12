@@ -1247,3 +1247,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
         expiry): auto range stays 10-50% and shows every strike within 30% of spot, zoom is bounded for odd values,
         expected-move edges are finite, positive and bracket spot, preset prices are positive and days are whole
         numbers. No defect found.
+   ROUND 19 (branch autoresearch/dec12q, on top of dec12p)
+   AR119 randomized file names and money text (3000 + 3000 seeded cases): safeFileName output is only letters, digits,
+        dot, dash, underscore, 1-80 characters, no leading/trailing dot or underscore, idempotent, and falls back for
+        non-Latin names; signedCurrency never prints +$0.00 or -$0.00 and keeps the value within half a cent.
+        No defect found.

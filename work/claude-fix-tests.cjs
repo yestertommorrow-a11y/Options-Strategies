@@ -1415,6 +1415,24 @@ test('AR118 randomized chart range, expected move and what-if presets stay sane'
   }
   assert(capped>10,'cap exercised '+capped);
 });
+test('AR119 randomized file names and money text: safe, bounded, no negative zero',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const formatCurrency','      /* =====')+slice('      const signedCurrency','      // Manual underlying price')+';globalThis.sf=safeFileName;globalThis.sc=signedCurrency;globalThis.fc=formatCurrency;',ctx);
+  const {sf,sc,fc}=ctx;let seed=31337;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  const parts=['a','Z','7','.','_','-',' ','/','\\',':','*','?','"','<','>','|','\n','\u0000','\u202e','é','日','😀','CON','nul','..','  '];
+  for(let i=0;i<3000;i++){
+    const str=Array.from({length:Math.floor(rnd()*14)},()=>pick(parts)).join('');const f=sf(str);
+    assert(/^[A-Za-z0-9._-]+$/.test(f)&&f.length>=1&&f.length<=80,'safe and bounded '+JSON.stringify(str)+' -> '+f);
+    assert(!/^[._]|[._]$/.test(f)||f==='strategy','no leading/trailing dot or underscore '+JSON.stringify(f));
+    assert.equal(sf(f),f,'idempotent '+JSON.stringify(str));
+  }
+  assert.equal(sf(null),'strategy');assert.equal(sf(undefined,'x'),'x');assert.equal(sf('日本語'),'strategy');
+  for(let i=0;i<3000;i++){
+    const v=pick([0,-0,1,-1,.004,-.004,.005,-.005,.0049,-.0049,rnd()*1e6,-rnd()*1e6,rnd()*.02-.01,1e9,-1e9]);const t=sc(v);
+    assert(/^[+-]?\$[\d,]+\.\d{2}$|^-\$[\d,]+\.\d{2}$|^\+\$[\d,]+\.\d{2}$/.test(t)||/^\$0\.00$/.test(t),'money text shape '+v+' -> '+t);
+    assert(!/^[+-]\$0\.00$/.test(t),'no signed zero '+v+' -> '+t);
+    const back=Number(t.replace(/[+$,]/g,'').replace('-','-'));assert(Math.abs(back-v)<=.0051,'value preserved '+v+' -> '+t);
+  }
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
