@@ -1271,3 +1271,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    Very small landscape phone (568x320): the AR122 one-row dock truncated the numbers ("$66...", "-$1,58...") because the three
    items shrank to fit. AR123: the stats now wrap (flex-wrap, no clipping, items keep their full width), so at 568px they
    take two short lines. Browser-checked: nothing cut off, dock 39px (was 37px at 667px), buttons 28px, no sideways scroll.
+   ROUND 24 (branch autoresearch/dec12v, off main after PR #15)
+   Tablet-width sweep. At 768px (portrait tablet, md breakpoint) the page was 900px wide: the header's controls and price block
+   did not fit beside the logo, so the page scrolled sideways and the price block was cut off at the right edge.
+   AR124: the header row and its controls now wrap from md up (md:flex-wrap, md:justify-end). Browser-checked: 768px -> page 760px,
+   price block visible, header 149px; 1023px no overflow; 1280px unchanged (single row, 93px).
