@@ -205,7 +205,7 @@
       } from 'lucide-react';
       import {
         ResponsiveContainer, ComposedChart, Line, Area, XAxis, YAxis,
-        CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
+        CartesianGrid, Tooltip, ReferenceLine, ReferenceArea, ReferenceDot,
       } from 'recharts';
       import { GoogleGenAI } from '@google/genai';
 
@@ -1767,6 +1767,18 @@
         const pl = x => legs.reduce((sum, l) => sum + calculateLegProfit(l, x, horizon, 0), 0);
         return { move, lo, hi, daysLeft, sigma, plLo: pl(lo), plHi: pl(hi) };
       };
+      // AR102: value of a chart series at one price, by linear interpolation between neighbouring points
+      // (null outside the charted range), for the "you are here" marker on the amber curve.
+      const valueAtPrice = (points, x, key = 'currentPL') => {
+        if (!points || points.length < 2 || !Number.isFinite(x)) return null;
+        for (let i = 1; i < points.length; i++) {
+          const a = points[i - 1], b = points[i];
+          if (x >= a.price && x <= b.price && Number.isFinite(a[key]) && Number.isFinite(b[key])) {
+            return b.price === a.price ? a[key] : a[key] + (b[key] - a[key]) * (x - a.price) / (b.price - a.price);
+          }
+        }
+        return null;
+      };
       // AR57: exit-plan prices. Where the simulated (amber) curve crosses a P/L level, nearest to spot on
       // each side, by linear interpolation between chart points.
       const levelCrossings = (points, spot, level, key = 'currentPL') => {
@@ -2055,6 +2067,7 @@
 
         useEffect(() => { setSimulatedDays(d => Math.min(d, maxExpiry)); }, [maxExpiry]);
         const stockDelta = useMemo(() => getStrategyGreeks(legs, stockPrice).delta, [legs, stockPrice]);
+        const markerPL = useMemo(() => valueAtPrice(data, stockPrice), [data, stockPrice]);
         const plotData = useMemo(() => (showStock ? withStockLine(data, stockPrice, stockDelta) : data), [showStock, data, stockPrice, stockDelta]);
         const legValues = [...(showLegs ? data.flatMap(d => legs.map((_,i)=>d[`leg${i}`])) : []), ...(showStock ? plotData.map(d => d.stockPL) : [])];
         const minPL = Math.min(0,...legValues,...data.map((d) => d.expiryPL), ...data.map((d) => d.currentPL));
@@ -2214,6 +2227,7 @@
                   {typeof exitMetrics.maxProfit === 'number' && exitMetrics.maxProfit > 0 && <ReferenceLine y={exitMetrics.maxProfit / 2} stroke="#5eead4" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% target', fill: '#5eead4', fontSize: 10, position: exitLabelPosition(plotData, exitMetrics.maxProfit / 2, 'Top') }} />}
                   {typeof exitMetrics.maxLoss === 'number' && exitMetrics.maxLoss < 0 && <ReferenceLine y={exitMetrics.maxLoss / 2} stroke="#fda4af" strokeOpacity={0.6} strokeDasharray="1 4" ifOverflow="hidden" label={{ value: '50% stop', fill: '#fda4af', fontSize: 10, position: exitLabelPosition(plotData, exitMetrics.maxLoss / 2, 'Bottom') }} />}
                   <ReferenceLine x={stockPrice} stroke="#555" strokeDasharray="5 5" label={{ position: 'top', value: 'Spot', fill: '#888', fontSize: 10 }} />
+                  {markerPL !== null && <ReferenceDot x={stockPrice} y={markerPL} r={4} fill="#ffc107" stroke="#0b1220" strokeWidth={2} ifOverflow="hidden" label={{ value: formatCurrency(markerPL), fill: '#ffc107', fontSize: 10, position: 'right' }} />}
                   <Line type="linear" dataKey="expiryPL" name="At First Expiry" stroke="#00d09c" strokeWidth={3} dot={false} isAnimationActive={false} />
                   <Line type="monotone" dataKey="currentPL" name="Theoretical" stroke="#ffc107" strokeWidth={2} strokeDasharray="5 5" dot={false} isAnimationActive={false} />
                   {showStock && <Line type="linear" dataKey="stockPL" name={`Stock, same delta (${stockDelta.toFixed(1)} sh)`} stroke="#94a3b8" strokeWidth={1.5} strokeDasharray="8 3 2 3" dot={false} isAnimationActive={false} />}

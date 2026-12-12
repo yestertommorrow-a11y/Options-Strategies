@@ -1216,6 +1216,12 @@ test('AR101 copied summary carries the breakeven cushion line',()=>{
   const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
   assert(ctx.st({...base,cushion:'Nearest breakeven is 0.9× the expected move from spot (inside the expected range)'}).includes('Nearest breakeven is 0.9×'));
   assert(!ctx.st(base).includes('Nearest breakeven'));});
+test('AR102 marker value is interpolated on the chart series',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const valueAtPrice','      // AR57: exit-plan prices')+';globalThis.v=valueAtPrice;',ctx);const v=ctx.v;
+  const pts=[{price:100,currentPL:-10,expiryPL:0},{price:110,currentPL:10,expiryPL:50},{price:120,currentPL:30,expiryPL:100}];
+  assert.equal(v(pts,105),0);assert.equal(v(pts,110),10);assert.equal(v(pts,115,'expiryPL'),75);assert.equal(v(pts,99),null);assert.equal(v(pts,121),null);
+  assert.equal(v([],100),null);assert.equal(v(pts,NaN),null);assert.equal(v([{price:1,currentPL:NaN},{price:2,currentPL:1}],1.5),null);
+  assert(html.includes('ReferenceDot x={stockPrice} y={markerPL}')&&html.includes('ReferenceArea, ReferenceDot,'),'wired');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
