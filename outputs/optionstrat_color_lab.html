@@ -2990,6 +2990,10 @@
         );
       };
 
+      // AR107: browser tab title with the symbol and today's P/L, so a pinned or background tab stays informative.
+      const pageTitle = (symbol, plNow) => Number.isFinite(plNow)
+        ? `${symbol} ${plNow > 0 ? '+' : ''}${formatCurrency(plNow)} · Color Lab`
+        : (symbol ? `${symbol} · Color Lab` : 'OptionStrat Pro — Color Lab');
       // AR104: true when the browser reports no network. Unknown (no navigator) counts as online.
       const isOffline = nav => !!nav && nav.onLine === false;
       const OFFLINE_NOTE = 'You are offline: live quotes are unavailable, but the demo, your legs, saved strategies and exports still work.';
@@ -3608,6 +3612,10 @@
         }, [legs, currentPrice]);
 
         const offline = useOffline();
+        useEffect(() => {
+          const pl = legs.length && currentPrice > 0 ? legs.reduce((sum, l) => sum + calculateLegProfit(l, currentPrice, 0, 0), 0) : NaN;
+          document.title = pageTitle(symbol, pl);
+        }, [legs, currentPrice, symbol]);
         return (
           <div className="min-h-screen pb-20 lg:pb-0 bg-black text-gray-200 font-sans selection:bg-tasty-accent selection:text-black">
             {offline && <div role="status" data-testid="offline-banner" className="bg-yellow-900/60 text-yellow-100 text-xs text-center px-3 py-1.5 border-b border-yellow-700">{OFFLINE_NOTE}</div>}

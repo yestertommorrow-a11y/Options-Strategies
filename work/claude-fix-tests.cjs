@@ -1240,6 +1240,11 @@ test('AR106 manifest has a stable id, free orientation (portrait and landscape) 
   const m=JSON.parse(fs.readFileSync('outputs/manifest.webmanifest','utf8'));
   assert.equal(m.id,'./optionstrat_color_lab.html');assert.equal(m.orientation,'any');assert.equal(m.lang,'en');assert(m.categories.includes('finance'));
   assert(m.id.startsWith('./')&&m.scope==='./','id stays inside scope');});
+test('AR107 tab title carries symbol and P/L now',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      const pageTitle','      // AR104')+';globalThis.pt=pageTitle;',ctx);const p=ctx.pt;
+  assert.equal(p('SPY',12.5),'SPY +$12.50 · Color Lab');assert.equal(p('SPY',-3),'SPY -$3.00 · Color Lab');assert.equal(p('SPY',0),'SPY $0.00 · Color Lab');
+  assert.equal(p('SPY',NaN),'SPY · Color Lab');assert.equal(p('',NaN),'OptionStrat Pro — Color Lab');
+  assert(html.includes('document.title = pageTitle(symbol, pl)'),'wired');});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
