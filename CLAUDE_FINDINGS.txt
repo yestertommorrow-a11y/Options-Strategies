@@ -1242,3 +1242,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    AR117 randomized colour-chart data, what-if and scenario matrix (150 seeded strategies): chart rows are finite and
         sorted, fill series match expiry P/L, per-leg values add up to the current P/L (within cent-rounding of the
         price), what-if parts add up, scenario cells equal the leg sum and days ascend. No defect found.
+   ROUND 18 (branch autoresearch/dec12p, on top of dec12o)
+   AR118 randomized chart range, expected move and what-if presets (300 seeded strategies incl. IV 0-400 and same-day
+        expiry): auto range stays 10-50% and shows every strike within 30% of spot, zoom is bounded for odd values,
+        expected-move edges are finite, positive and bracket spot, preset prices are positive and days are whole
+        numbers. No defect found.

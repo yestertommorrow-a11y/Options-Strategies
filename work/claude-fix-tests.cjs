@@ -1399,6 +1399,22 @@ test('AR117 randomized color chart data, what-if and scenario matrix agree with 
   }
   assert(crossings>5,'breakeven crossings were exercised: '+crossings);
 });
+test('AR118 randomized chart range, expected move and what-if presets stay sane',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const chartRangePercent','      // AR37: one-tap what-if presets')+slice('      // AR37: one-tap what-if presets','      const legLabel')+';globalThis.cr=chartRangePercent;globalThis.em=expectedMoveRange;globalThis.zr=zoomRange;globalThis.wp=whatIfPresets;',ctx);
+  const {cr,em,zr,wp}=ctx;let seed=777;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let capped=0;
+  for(let i=0;i<300;i++){
+    const spot=+(5+rnd()*900).toFixed(2),n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(spot*(.3+rnd()*1.4)).toFixed(2),expiry:pick([0,1,7,30,365]),iv:pick([0,5,20,60,150,400]),price:1,contracts:1}));
+    const tag=JSON.stringify({spot,legs}),opts=legs.filter(l=>l.type!=='Stock');
+    const r=cr(legs,spot);assert(r>=.1&&r<=.5,'auto range in 10-50% '+r+' '+tag);if(r===.5)capped++;
+    if(opts.length&&opts.every(l=>Math.abs(l.strike/spot-1)<=.3))assert(opts.every(l=>Math.abs(l.strike/spot-1)<=r),'strikes within 30% of spot are all on the chart '+tag);
+    for(const z of ['auto',.05,.3,.9,5,-1,NaN,'x'])assert(Number.isFinite(zr(z,legs,spot))&&zr(z,legs,spot)>0&&zr(z,legs,spot)<=.9+1e-9,'zoom range bounded '+z+' '+tag);
+    const e=em(legs,spot,pick([0,3]),pick([0,-10,10]));
+    if(e){assert(Number.isFinite(e.lo)&&Number.isFinite(e.hi),'expected move finite '+tag);assert(e.lo<=spot&&e.hi>=spot,'spot inside expected move '+tag);assert(e.lo>0,'expected-move low edge stays positive '+e.lo+' '+tag);}
+    const ps=wp(legs,spot);if(opts.length){assert(ps.some(q=>q.label==='Spot at expiry'),'spot preset present '+tag);ps.forEach(q=>{assert(Number.isFinite(q.price)&&q.price>0,'preset price positive '+q.label+' '+q.price+' '+tag);assert(Number.isInteger(q.days)&&q.days>=0,'preset days integer '+tag);});}else assert.deepEqual(ps,[]);
+  }
+  assert(capped>10,'cap exercised '+capped);
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
