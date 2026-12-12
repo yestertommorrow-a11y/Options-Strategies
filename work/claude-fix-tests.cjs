@@ -1249,6 +1249,37 @@ test('AR108 forced-colors styles keep controls and focus visible',()=>{
   const i=html.indexOf('@media (forced-colors: active)');assert(i>0);const css=html.slice(i,html.indexOf('</style>',i)>0?i+700:i+700);
   for(const k of ['button, input, select, textarea','ButtonText','Highlight',':focus-visible','Strategy quick view'])assert(css.includes(k),k);
   assert.equal((html.match(/@media \(forced-colors: active\)/g)||[]).length,1);});
+test('AR109 randomized pricing properties: put-call parity, bounds, vol monotonicity, IV round-trip',()=>{
+  const {iv,price}=ivApi();let seed=12345;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;
+  let rt=0;
+  for(let i=0;i<400;i++){
+    const S=20+rnd()*980,K=S*(.6+rnd()*.8),T=(1+rnd()*720)/365,r=rnd()*.08,q=rnd()*.04,sg=.08+rnd()*.9;
+    const C=price(S,K,T,r,sg,'Call',q),P=price(S,K,T,r,sg,'Put',q),tag=JSON.stringify({S,K,T,r,q,sg});
+    assert(Number.isFinite(C)&&Number.isFinite(P)&&C>=0&&P>=0,'finite non-negative '+tag);
+    const parity=S*Math.exp(-q*T)-K*Math.exp(-r*T);assert(Math.abs((C-P)-parity)<1e-6*Math.max(1,S),'parity '+tag+' '+(C-P)+' vs '+parity);
+    assert(C<=S*Math.exp(-q*T)+1e-9&&P<=K*Math.exp(-r*T)+1e-9,'upper bound '+tag);
+    assert(price(S,K,T,r,sg+.05,'Call',q)>=C-1e-9&&price(S,K,T,r,sg+.05,'Put',q)>=P-1e-9,'vega>=0 '+tag);
+    if(C>1e-4&&C>S*Math.exp(-q*T)-K*Math.exp(-r*T)+1e-4){const back=iv(S,K,T,r,C,true,q);if(back!=null){rt++;assert(Math.abs(back/100-sg)<.01||Math.abs(price(S,K,T,r,back/100,'Call',q)-C)<1e-3,'iv round trip '+tag+' '+back);}}
+  }
+  assert(rt>200,'enough IV round trips ran: '+rt);
+});
+test('AR110 randomized strategy properties: breakevens are zero P/L, max profit/loss bound every sampled price',()=>{
+  const {m,legPL}=vm.runInContext('({m:calculateStrategyMetrics,legPL:calculateLegProfit})',baseContext());
+  let seed=777;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  let withBe=0,bounded=0;
+  for(let i=0;i<150;i++){
+    const n=1+Math.floor(rnd()*4),exp=pick([7,30,45,90]),base=50+rnd()*400;
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(base*(.8+rnd()*.4)).toFixed(2),
+      expiry:exp,iv:15+rnd()*40,price:+(.2+rnd()*20).toFixed(2),contracts:1+Math.floor(rnd()*3)}));
+    const r=m(legs),tag=JSON.stringify(legs),pl=x=>legs.reduce((v,l)=>v+legPL(l,x,exp,0),0);
+    for(const be of r.breakevens){assert(Number.isFinite(be)&&be>=0,'finite breakeven '+tag);assert(Math.abs(pl(be))<=Math.max(1e-3,1e-6*Math.abs(be)*100*3),'breakeven P/L ~0 at '+be+' got '+pl(be)+' '+tag);withBe++;}
+    for(let k=0;k<40;k++){const x=rnd()*base*3;const v=pl(x);
+      if(typeof r.maxProfit==='number')assert(v<=r.maxProfit+1e-6,'max profit bounds '+v+' > '+r.maxProfit+' '+tag);
+      if(typeof r.maxLoss==='number')assert(v>=r.maxLoss-1e-6,'max loss bounds '+v+' < '+r.maxLoss+' '+tag);}
+    if(typeof r.maxProfit==='number'&&typeof r.maxLoss==='number')bounded++;
+  }
+  assert(withBe>50&&bounded>20,'enough cases exercised: '+withBe+' breakevens, '+bounded+' bounded');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});

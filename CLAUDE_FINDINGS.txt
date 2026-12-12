@@ -1195,3 +1195,21 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    AR97 now browser-verified: a share link with a Short SPY 451 Call, 3 days left, at spot 450 shows the
         gamma watch line; the breakeven cushion (0.5x), dock P/L now and tab title all read $13.31 / agree.
         No code change; this closes the AR97 "unit-checked only" gap.
+   ROUND 6 (branch autoresearch/dec12d, off main after PR #7)
+   Browser-verified, no code change: AR99 and AR101 (copied summary of the gamma-test share link has the
+        "Nearest breakeven is 0.5x..." line and a "Watch: Short Call 451..." line, in that order) and
+        AR105 (with the browser faked offline, the refresh button shows the offline message and no spinner).
+        Still unverified in a browser: AR98 (phone keyboards), AR106 (manifest), AR108 (forced colours).
+   ROUND 7 (branch autoresearch/dec12e, off dec12d)
+   Browser-verified, no code change: AR98 (ticker input has enterkeyhint=go, numeric fields inputmode=decimal),
+        AR106 (manifest served with id, orientation, lang, categories and linked from the page),
+        AR108 (the forced-colors media block with 3 rules is present in the loaded stylesheet).
+        Not possible here: rendering under real Windows High Contrast or installing the PWA.
+        No unverified features remain except those two device-only checks.
+   ROUND 9 (branch autoresearch/dec12g, off dec12f)
+   AR109 randomized pricing property check (400 seeded cases): put-call parity with dividend yield, price bounds,
+        price non-decreasing in volatility, implied-vol round trip. No pricing defect found; the check is a
+        regression guard. Note: impliedVolFromPrice returns percent points, calculateOptionPrice takes a fraction.
+   ROUND 10 (branch autoresearch/dec12h, off dec12g)
+   AR110 randomized strategy check (150 seeded 1-4 leg strategies, 40 sampled prices each): every reported
+        breakeven has ~zero P/L, and finite max profit / max loss bound every sampled price. No defect found.
