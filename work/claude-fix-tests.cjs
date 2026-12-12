@@ -1376,6 +1376,67 @@ test('AR116 randomized payoff chart data: finite, sorted, includes spot and ever
   }
   assert.equal(dup,0,'duplicate chart prices after rounding: '+dup);
 });
+test('AR117 randomized color chart data, what-if and scenario matrix agree with each other',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const chartRangePercent','      // AR37: one-tap what-if presets')+slice('      // AR49: Scenario Lab move ranges','      const signedCurrency')+';globalThis.b=buildColorChartData;globalThis.wi=whatIf;globalThis.sm=buildScenarioMatrix;globalThis.lp=calculateLegProfit;',ctx);const {b,wi,sm,lp}=ctx;
+  let seed=4242;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let crossings=0;
+  for(let i=0;i<150;i++){
+    const spot=+(20+rnd()*600).toFixed(2),n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(spot*(.7+rnd()*.6)).toFixed(2),expiry:pick([1,7,30,90]),iv:8+rnd()*70,price:+(rnd()*15).toFixed(2),contracts:1+Math.floor(rnd()*3)}));
+    const days=pick([0,0,3,20]),iv=pick([0,.1,-.1]),tag=JSON.stringify({spot,legs,days,iv});
+    const rows=b(legs,spot,days,iv,'auto');
+    rows.forEach((r,k)=>{
+      assert(Number.isFinite(r.price)&&Number.isFinite(r.expiryPL)&&Number.isFinite(r.currentPL),'finite '+tag);
+      if(k)assert(r.price>=rows[k-1].price,'sorted '+tag);
+      assert.equal(r.profitFill,Math.max(0,r.expiryPL),'profit fill '+tag);assert.equal(r.lossFill,Math.min(0,r.expiryPL),'loss fill '+tag);
+      const sum=legs.reduce((t,_,j)=>t+r['leg'+j],0);assert(Math.abs(sum-r.currentPL)<=.006*100*legs.reduce((t,l)=>t+l.contracts,0)+.05,'per-leg sum equals currentPL '+sum+' vs '+r.currentPL+' '+tag);
+      if(r.expiryPL===0&&k&&k<rows.length-1&&rows[k-1].expiryPL*rows[k+1].expiryPL<0)crossings++;
+    });
+    const price=+(spot*(.8+rnd()*.4)).toFixed(2),w=wi(legs,price,days,iv);
+    if(w){assert(Math.abs(w.perLeg.reduce((a,x)=>a+x,0)-w.pl)<1e-6,'what-if parts add up '+tag);assert.equal(w.pastExpiry,days>Math.min(...legs.filter(l=>l.type!=='Stock').map(l=>l.expiry),Infinity));}
+    const m=sm(legs,spot);
+    m.rows.forEach(r=>{assert.equal(r.values.length,m.days.length,'matrix width '+tag);r.values.forEach((v,c)=>{assert(Number.isFinite(v),'matrix finite '+tag);const e=legs.reduce((t,l)=>t+lp(l,r.spot,m.days[c],0),0);assert(Math.abs(v-e)<1e-6,'matrix cell equals leg sum '+tag);});});
+    assert(m.days.every((d,k)=>!k||d>=m.days[k-1]),'matrix days ascend '+tag);
+  }
+  assert(crossings>5,'breakeven crossings were exercised: '+crossings);
+});
+test('AR118 randomized chart range, expected move and what-if presets stay sane',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const chartRangePercent','      // AR37: one-tap what-if presets')+slice('      // AR37: one-tap what-if presets','      const legLabel')+';globalThis.cr=chartRangePercent;globalThis.em=expectedMoveRange;globalThis.zr=zoomRange;globalThis.wp=whatIfPresets;',ctx);
+  const {cr,em,zr,wp}=ctx;let seed=777;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let capped=0;
+  for(let i=0;i<300;i++){
+    const spot=+(5+rnd()*900).toFixed(2),n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},(_,j)=>({id:'l'+j,type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(spot*(.3+rnd()*1.4)).toFixed(2),expiry:pick([0,1,7,30,365]),iv:pick([0,5,20,60,150,400]),price:1,contracts:1}));
+    const tag=JSON.stringify({spot,legs}),opts=legs.filter(l=>l.type!=='Stock');
+    const r=cr(legs,spot);assert(r>=.1&&r<=.5,'auto range in 10-50% '+r+' '+tag);if(r===.5)capped++;
+    if(opts.length&&opts.every(l=>Math.abs(l.strike/spot-1)<=.3))assert(opts.every(l=>Math.abs(l.strike/spot-1)<=r),'strikes within 30% of spot are all on the chart '+tag);
+    for(const z of ['auto',.05,.3,.9,5,-1,NaN,'x'])assert(Number.isFinite(zr(z,legs,spot))&&zr(z,legs,spot)>0&&zr(z,legs,spot)<=.9+1e-9,'zoom range bounded '+z+' '+tag);
+    const e=em(legs,spot,pick([0,3]),pick([0,-10,10]));
+    if(e){assert(Number.isFinite(e.lo)&&Number.isFinite(e.hi),'expected move finite '+tag);assert(e.lo<=spot&&e.hi>=spot,'spot inside expected move '+tag);assert(e.lo>0,'expected-move low edge stays positive '+e.lo+' '+tag);}
+    const ps=wp(legs,spot);if(opts.length){assert(ps.some(q=>q.label==='Spot at expiry'),'spot preset present '+tag);ps.forEach(q=>{assert(Number.isFinite(q.price)&&q.price>0,'preset price positive '+q.label+' '+q.price+' '+tag);assert(Number.isInteger(q.days)&&q.days>=0,'preset days integer '+tag);});}else assert.deepEqual(ps,[]);
+  }
+  assert(capped>10,'cap exercised '+capped);
+});
+test('AR119 randomized file names and money text: safe, bounded, no negative zero',()=>{
+  const ctx=baseContext();vm.runInContext(slice('      const formatCurrency','      /* =====')+slice('      const signedCurrency','      // Manual underlying price')+';globalThis.sf=safeFileName;globalThis.sc=signedCurrency;globalThis.fc=formatCurrency;',ctx);
+  const {sf,sc,fc}=ctx;let seed=31337;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  const parts=['a','Z','7','.','_','-',' ','/','\\',':','*','?','"','<','>','|','\n','\u0000','\u202e','é','日','😀','CON','nul','..','  '];
+  for(let i=0;i<3000;i++){
+    const str=Array.from({length:Math.floor(rnd()*14)},()=>pick(parts)).join('');const f=sf(str);
+    assert(/^[A-Za-z0-9._-]+$/.test(f)&&f.length>=1&&f.length<=80,'safe and bounded '+JSON.stringify(str)+' -> '+f);
+    assert(!/^[._]|[._]$/.test(f)||f==='strategy','no leading/trailing dot or underscore '+JSON.stringify(f));
+    assert.equal(sf(f),f,'idempotent '+JSON.stringify(str));
+  }
+  assert.equal(sf(null),'strategy');assert.equal(sf(undefined,'x'),'x');assert.equal(sf('日本語'),'strategy');
+  for(let i=0;i<3000;i++){
+    const v=pick([0,-0,1,-1,.004,-.004,.005,-.005,.0049,-.0049,rnd()*1e6,-rnd()*1e6,rnd()*.02-.01,1e9,-1e9]);const t=sc(v);
+    assert(/^[+-]?\$[\d,]+\.\d{2}$|^-\$[\d,]+\.\d{2}$|^\+\$[\d,]+\.\d{2}$/.test(t)||/^\$0\.00$/.test(t),'money text shape '+v+' -> '+t);
+    assert(!/^[+-]\$0\.00$/.test(t),'no signed zero '+v+' -> '+t);
+    const back=Number(t.replace(/[+$,]/g,'').replace('-','-'));assert(Math.abs(back-v)<=.0051,'value preserved '+v+' -> '+t);
+  }
+});
+test('AR120 time and IV sliders get a touch-sized grab area without a thicker track',()=>{
+  assert(/@media \(max-width: 639px\), \(pointer: coarse\) \{ \.sim-range \{[^}]*padding: 12px 0;[^}]*background-clip: content-box;/.test(html),'padding and clip rule');
+  for(const lab of ['aria-label="Days passed" type="range"','aria-label="IV shift in percentage points" type="range"']){const i=html.indexOf(lab);assert(i>0,lab);const line=html.slice(i,html.indexOf('/>',i));assert(/ h-1 sim-range /.test(line),'slider keeps h-1 track and has sim-range: '+lab);}
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
