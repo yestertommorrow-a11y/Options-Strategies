@@ -1280,6 +1280,19 @@ test('AR110 randomized strategy properties: breakevens are zero P/L, max profit/
   }
   assert(withBe>50&&bounded>20,'enough cases exercised: '+withBe+' breakevens, '+bounded+' bounded');
 });
+test('AR111 randomized Greeks match finite differences of the price (delta, gamma, vega per vol point, theta per day)',()=>{
+  const {price,greeks}=vm.runInContext('({price:calculateOptionPrice,greeks:calculateGreeks})',baseContext());
+  let seed=4242;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;let n=0;
+  for(let i=0;i<300;i++){
+    const S=30+rnd()*600,K=S*(.8+rnd()*.4),T=(10+rnd()*700)/365,r=rnd()*.07,q=rnd()<.5?0:rnd()*.04,sg=.12+rnd()*.7,type=rnd()<.5?'Call':'Put';
+    const g=greeks(S,K,T,r,sg,type,q),P=(s,t,v)=>price(s,K,t,r,v,type,q),tag=JSON.stringify({S,K,T,r,q,sg,type});
+    const h=S*1e-3,dS=(P(S+h,T,sg)-P(S-h,T,sg))/(2*h),gm=(P(S+h,T,sg)-2*P(S,T,sg)+P(S-h,T,sg))/(h*h);
+    const vg=(P(S,T,sg+.005)-P(S,T,sg-.005))/(.01)/100,ht=1e-4,th=-(P(S,T+ht,sg)-P(S,T-ht,sg))/(2*ht)/365;
+    const near=(x,y,tol,what)=>assert(Math.abs(x-y)<=tol*Math.max(1,Math.abs(y)),what+' '+x+' vs fd '+y+' '+tag);
+    near(g.delta,dS,2e-4,'delta');near(g.gamma,gm,2e-3,'gamma');near(g.vega,vg,2e-3,'vega');near(g.theta,th,5e-3,'theta');n++;
+  }
+  assert.equal(n,300);
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
