@@ -1280,6 +1280,40 @@ test('AR110 randomized strategy properties: breakevens are zero P/L, max profit/
   }
   assert(withBe>50&&bounded>20,'enough cases exercised: '+withBe+' breakevens, '+bounded+' bounded');
 });
+test('AR111 randomized Greeks match finite differences of the price (delta, gamma, vega per vol point, theta per day)',()=>{
+  const {price,greeks}=vm.runInContext('({price:calculateOptionPrice,greeks:calculateGreeks})',baseContext());
+  let seed=4242;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;let n=0;
+  for(let i=0;i<300;i++){
+    const S=30+rnd()*600,K=S*(.8+rnd()*.4),T=(10+rnd()*700)/365,r=rnd()*.07,q=rnd()<.5?0:rnd()*.04,sg=.12+rnd()*.7,type=rnd()<.5?'Call':'Put';
+    const g=greeks(S,K,T,r,sg,type,q),P=(s,t,v)=>price(s,K,t,r,v,type,q),tag=JSON.stringify({S,K,T,r,q,sg,type});
+    const h=S*1e-3,dS=(P(S+h,T,sg)-P(S-h,T,sg))/(2*h),gm=(P(S+h,T,sg)-2*P(S,T,sg)+P(S-h,T,sg))/(h*h);
+    const vg=(P(S,T,sg+.005)-P(S,T,sg-.005))/(.01)/100,ht=1e-4,th=-(P(S,T+ht,sg)-P(S,T-ht,sg))/(2*ht)/365;
+    const near=(x,y,tol,what)=>assert(Math.abs(x-y)<=tol*Math.max(1,Math.abs(y)),what+' '+x+' vs fd '+y+' '+tag);
+    near(g.delta,dS,2e-4,'delta');near(g.gamma,gm,2e-3,'gamma');near(g.vega,vg,2e-3,'vega');near(g.theta,th,5e-3,'theta');n++;
+  }
+  assert.equal(n,300);
+});
+test('AR112 randomized share links: round trip preserves legs, and corrupted links fail safely',()=>{
+  const ctx=featureCtx();let seed=99;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  let ok=0,rejected=0,accepted=0;
+  for(let i=0;i<120;i++){
+    const n=1+Math.floor(rnd()*5);
+    const rec={name:pick(['Iron Condor','Straddle é ü 日本','a'.repeat(120),'x']),symbol:pick(['SPY','QQQ','BRK.B','^SPX']),timestamp:Date.now()-1000,underlyingPrice:+(20+rnd()*800).toFixed(2),underlyingIv:20,
+      model:{rate:+(rnd()*.08).toFixed(3),dividend:+(rnd()*.03).toFixed(3),commission:+(rnd()*2).toFixed(2),stockCommission:0,slippage:+(rnd()*.05).toFixed(2)},
+      legs:Array.from({length:n},()=>({type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:+(10+rnd()*900).toFixed(2),expiry:Math.floor(rnd()*400),expiryAt:null,iv:+(5+rnd()*80).toFixed(1),price:+(rnd()*30).toFixed(2),contracts:1+Math.floor(rnd()*5)}))};
+    ctx.rec=rec;const hash=vm.runInContext('encodeShareHash(rec)',ctx);ctx.h=hash;
+    const back=vm.runInContext('decodeShareHash(h)',ctx);
+    assert.equal(back.legs.length,n);assert.equal(back.symbol,rec.symbol);assert.equal(back.name,rec.name.slice(0,100));
+    back.legs.forEach((l,j)=>{assert.equal(l.strike,rec.legs[j].strike);assert.equal(l.contracts,rec.legs[j].contracts);assert.equal(l.type,rec.legs[j].type);});ok++;
+    for(let k=0;k<5;k++){
+      const body=hash.slice(3),pos=Math.floor(rnd()*body.length),ch=pick(['A','_','-','0','Z']);
+      const bad='#s='+body.slice(0,pos)+ch+body.slice(pos+1);ctx.b=bad;
+      try{const r=vm.runInContext('decodeShareHash(b)',ctx);assert(r&&Array.isArray(r.legs)&&r.legs.length>=1&&r.legs.length<=40,'a link that decodes must be a valid strategy');accepted++;}
+      catch(e){assert(e instanceof ctx.Error||e instanceof Error||/Share link|Invalid|Import|symbol/i.test(String(e&&e.message)),'safe error '+e);rejected++;}
+    }
+  }
+  assert(ok===120&&rejected>0,'exercised '+ok+' round trips, '+rejected+' rejected, '+accepted+' still valid');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
