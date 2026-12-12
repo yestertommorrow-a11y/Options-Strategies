@@ -1276,3 +1276,8 @@ real browser pass (desktop and 375px wide) before claiming the UI works.
    did not fit beside the logo, so the page scrolled sideways and the price block was cut off at the right edge.
    AR124: the header row and its controls now wrap from md up (md:flex-wrap, md:justify-end). Browser-checked: 768px -> page 760px,
    price block visible, header 149px; 1023px no overflow; 1280px unchanged (single row, 93px).
+   ROUND 25 (branch autoresearch/dec12w, off main after PR #16)
+   Dialog sweep on a short landscape phone (667x375). The Governance panel and the verification dialog already cap at 90vh and scroll.
+   The shared prompt/confirm dialog (set price, confirmations) had no height cap: with a long message it was 459px tall on a 375px
+   screen, so its top and its Cancel/OK buttons were off-screen with no way to scroll.
+   AR125: the dialog now has max-h-[90vh] overflow-y-auto like the other two. Browser-checked at 667x375: 336px tall, buttons reachable by scrolling.
