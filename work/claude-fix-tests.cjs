@@ -1210,6 +1210,12 @@ test('AR100 breakeven cushion is measured in expected moves',()=>{
   assert.equal(b([455],450,10),'Nearest breakeven is 0.5× the expected move from spot (inside the expected range)');
   assert.equal(b([],450,10),null);assert.equal(b([455],450,0),null);assert.equal(b([455],0,10),null);assert.equal(b([NaN],450,10),null);
   assert(html.includes('data-testid="be-vs-move"')&&html.includes('breakevenCushion(metrics.breakevens, spot, expectedMoveRange(legs, spot)?.move)'),'wired');});
+test('AR101 copied summary carries the breakeven cushion line',()=>{
+  assert(html.includes('cushion: breakevenCushion(sm.breakevens, currentPrice, expectedMoveRange(legs, currentPrice)?.move)'),'wired');
+  const ctx=featureCtx();vm.runInContext(slice('      const formatCurrency','      const getProxyUrl')+slice('      // AR48: plain-text summary','      // AR47: keep the browser')+';globalThis.st=strategySummaryText;',ctx);
+  const base={name:'X',symbol:'SPY',spot:100,source:'demo',at:new Date(0),legs:[],metrics:{maxProfit:1,maxLoss:-1,breakevens:[]},greeks:{delta:0,gamma:0,theta:0,vega:0}};
+  assert(ctx.st({...base,cushion:'Nearest breakeven is 0.9× the expected move from spot (inside the expected range)'}).includes('Nearest breakeven is 0.9×'));
+  assert(!ctx.st(base).includes('Nearest breakeven'));});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
