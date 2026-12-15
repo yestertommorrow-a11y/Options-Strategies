@@ -1487,6 +1487,24 @@ test('AR129 both strategy videos have an accessible name',()=>{
   const tags=html.match(/<video [^>]*data-testid="strategy-video[^"]*"[^>]*>/g)||[];assert.equal(tags.length,2);
   for(const t of tags)assert(t.includes('aria-label="Narrated video tour of the 17 strategy templates"'),t);});
 
+test('AR130 randomized time-decay curve and profit-target day: finite, on-grid, and the target day really sits at the goal',()=>{
+  const ctx=featureCtx();vm.runInContext(slice('      // AR30: modeled P/L if','      const TimeDecayChart')+';globalThis.pt={timeDecayCurve,profitTargetDay};',ctx);
+  let seed=3030;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];let hit=0;
+  for(let i=0;i<200;i++){
+    const spot=20+rnd()*480,n=1+Math.floor(rnd()*4);
+    const legs=Array.from({length:n},()=>({type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:Math.round(spot*(0.7+rnd()*0.6)*100)/100,price:Math.round(rnd()*2000)/100,expiry:pick([1,5,14,30,45,90,365]),iv:5+rnd()*150,contracts:1+Math.floor(rnd()*5)}));
+    const c=ctx.pt.timeDecayCurve(legs,spot);if(!c)continue;
+    assert(c.points.length>=2,'points '+i);assert.equal(c.points[0].day,0);
+    c.points.forEach((p,k)=>{assert(Number.isFinite(p.pl),'finite pl '+i+':'+k);if(k)assert(p.day>c.points[k-1].day,'days increase');});
+    assert.equal(c.points[c.points.length-1].day,c.horizon);
+    const max=1000+rnd()*5000,r=ctx.pt.profitTargetDay(c,max);
+    if(r){hit++;assert(r.day>=0&&r.day<=c.horizon,'day in range '+r.day);assert(Math.abs(r.goal-max/2)<1e-9);
+      const lo=Math.floor(r.day),hi=Math.ceil(r.day),a=c.points.find(p=>p.day===lo),b=c.points.find(p=>p.day===hi);
+      assert(c.points.every(p=>p.day>=r.day||p.pl<r.goal-1e-9),'no earlier point already reached the goal '+i);
+      if(r.day===0)assert(c.points[0].pl>=r.goal-1e-9,'day 0 only when already at the goal');else if(a&&b){const lim=Math.min(a.pl,b.pl)-1e-6,top=Math.max(a.pl,b.pl)+1e-6;assert(r.goal>=lim&&r.goal<=top,'goal lies between neighbouring points '+i);}}
+  }
+  assert(hit>5,'some random strategies reach their target: '+hit);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
