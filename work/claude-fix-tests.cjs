@@ -1478,6 +1478,11 @@ test('AR127 the empty saved-strategies card embeds the strategy video, with a ph
   assert(fs.statSync('outputs/media/strategies-1080.mp4').size<90e6,'under the 100 MB GitHub limit');
   assert(/\.mp4\$\/i\.test\(url\.pathname\)/.test(fs.readFileSync('outputs/sw.js','utf8')),'service worker skips video');
 });
+test('AR128 saved strategies keep a collapsed way to reach the strategy video',()=>{
+  assert(html.includes('data-testid="strategy-video-details"'));assert(html.includes('<details data-testid="strategy-video-details"'),'collapsed by default');
+  assert(!/<details data-testid="strategy-video-details"[^>]*\sopen/.test(html),'not open by default');
+  const i=html.indexOf('strategy-video-details');assert(html.indexOf('preload="none"',i)>i&&html.indexOf('preload="none"',i)-i<900,'video does not preload');});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
