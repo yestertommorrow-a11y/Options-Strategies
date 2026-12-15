@@ -13,6 +13,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (/\.mp4$/i.test(url.pathname)) return; // media streams straight from the network
   if (url.origin === self.location.origin) {
     e.respondWith(fetch(req).then(res => (res.ok ? store(req, res) : res)).catch(() => caches.match(req, { ignoreSearch: true })));
   } else if (LIBRARY_HOSTS.includes(url.hostname)) {

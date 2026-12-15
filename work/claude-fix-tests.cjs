@@ -1469,6 +1469,15 @@ test('AR126 on phones under 360px wide the dock stats get their own row instead 
   assert(/\.dock-stats > div \{ flex: none; overflow: visible; text-overflow: clip; \}/.test(b),'stats are not clipped');
   assert(/> button \{ flex: 1 1 0; \}/.test(b),'buttons share the second row');
 });
+test('AR127 the empty saved-strategies card embeds the strategy video, with a phone-sized file and no service-worker caching',()=>{
+  const card=html.match(/data-testid="strategy-video-card"[\s\S]*?<\/video>/);
+  assert(card,'video card exists in the empty state');
+  assert(/controls preload="none" playsInline poster="media\/strategies-poster\.jpg"/.test(card[0]),'lazy, controls, poster');
+  assert(/max-width: 640px[\s\S]*strategies-720\.mp4[\s\S]*strategies-1080\.mp4/.test(card[0]),'phone gets the 720p file');
+  for(const f of ['strategies-1080.mp4','strategies-720.mp4','strategies-poster.jpg'])assert(fs.existsSync('outputs/media/'+f),f+' ships');
+  assert(fs.statSync('outputs/media/strategies-1080.mp4').size<90e6,'under the 100 MB GitHub limit');
+  assert(/\.mp4\$\/i\.test\(url\.pathname\)/.test(fs.readFileSync('outputs/sw.js','utf8')),'service worker skips video');
+});
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
