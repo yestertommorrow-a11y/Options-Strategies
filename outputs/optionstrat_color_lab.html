@@ -2919,6 +2919,15 @@
                     </div>
                   ))}
                 </div>
+                <details data-testid="strategy-video-details" className="bg-tasty-panel rounded-lg border border-gray-800 p-3">
+                  <summary className="cursor-pointer text-gray-300 text-xs font-bold uppercase tracking-wider">Watch: every strategy in 4 minutes</summary>
+                  <video data-testid="strategy-video-saved" className="mt-2 w-full rounded border border-gray-700 bg-black" style={{ aspectRatio: '16 / 9' }}
+                    controls preload="none" playsInline poster="media/strategies-poster.jpg"
+                    src={window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 'media/strategies-720.mp4' : 'media/strategies-1080.mp4'}>
+                    Your browser cannot play this video.
+                  </video>
+                  <p className="text-gray-500 text-[11px] mt-1.5 leading-relaxed">Illustrative numbers for a made-up stock. Not advice. Needs a connection to play.</p>
+                </details>
               </div>
             )}
           </div>
