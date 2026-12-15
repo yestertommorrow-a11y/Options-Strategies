@@ -2853,6 +2853,15 @@
                 <Bookmark size={32} className="mx-auto text-gray-600 mb-4" />
                 <h3 className="text-gray-400 font-bold">No saved strategies</h3>
                 <p className="text-gray-500 text-xs mt-1">Save a multi-leg setup to build your portfolio.</p>
+                <div data-testid="strategy-video-card" className="mt-5 text-left border-t border-gray-800 pt-4">
+                  <h4 className="text-gray-300 text-xs font-bold uppercase tracking-wider">Watch: every strategy in 4 minutes</h4>
+                  <video data-testid="strategy-video" className="mt-2 w-full rounded border border-gray-700 bg-black" style={{ aspectRatio: '16 / 9' }}
+                    controls preload="none" playsInline poster="media/strategies-poster.jpg"
+                    src={window.matchMedia && window.matchMedia('(max-width: 640px)').matches ? 'media/strategies-720.mp4' : 'media/strategies-1080.mp4'}>
+                    Your browser cannot play this video.
+                  </video>
+                  <p className="text-gray-500 text-[11px] mt-1.5 leading-relaxed">A narrated tour of the 17 templates with illustrative numbers for a made-up stock. Not advice. Needs a connection to play.</p>
+                </div>
               </div>
             ) : (
               <div className="space-y-4">
