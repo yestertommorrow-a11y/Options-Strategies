@@ -1505,6 +1505,20 @@ test('AR130 randomized time-decay curve and profit-target day: finite, on-grid, 
   }
   assert(hit>5,'some random strategies reach their target: '+hit);});
 
+test('AR131 randomized export then import: valid saved strategies come back with the same legs and model',()=>{
+  const ctx=featureCtx();let seed=4242;const rnd=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;const pick=a=>a[Math.floor(rnd()*a.length)];
+  const r2=(x)=>Math.round(x*100)/100;
+  for(let i=0;i<300;i++){
+    const spot=r2(5+rnd()*900);
+    const val={name:'S'+i,symbol:pick(['SPY','QQQ','BRK.B','^GSPC','AAPL']),timestamp:1700000000000+i,underlyingPrice:spot,underlyingIv:r2(5+rnd()*120),
+      model:{rate:r2(rnd()*10)/100,dividend:r2(rnd()*5)/100,commission:r2(rnd()*2)},
+      legs:Array.from({length:1+Math.floor(rnd()*6)},()=>({type:pick(['Call','Put','Stock']),action:pick(['Buy','Sell']),strike:r2(1+rnd()*900),expiry:pick([1,7,30,45,90,365]),iv:r2(5+rnd()*150),price:r2(rnd()*50),contracts:1+Math.floor(rnd()*10)}))};
+    ctx.v=JSON.parse(JSON.stringify(val));const r=vm.runInContext('validateStrategyImport(v)',ctx);
+    assert.equal(r.symbol,val.symbol,'symbol '+i);assert.equal(r.legs.length,val.legs.length,'leg count '+i);
+    r.legs.forEach((l,k)=>{for(const key of ['type','action','strike','expiry','iv','price','contracts'])assert.equal(l[key],val.legs[k][key],key+' leg '+k+' case '+i);});
+    for(const key of Object.keys(val.model))assert(Math.abs(r.model[key]-val.model[key])<1e-12,'model '+key+' case '+i);
+  }});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
