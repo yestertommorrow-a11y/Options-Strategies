@@ -1483,6 +1483,10 @@ test('AR128 saved strategies keep a collapsed way to reach the strategy video',(
   assert(!/<details data-testid="strategy-video-details"[^>]*\sopen/.test(html),'not open by default');
   const i=html.indexOf('strategy-video-details');assert(html.indexOf('preload="none"',i)>i&&html.indexOf('preload="none"',i)-i<900,'video does not preload');});
 
+test('AR129 both strategy videos have an accessible name',()=>{
+  const tags=html.match(/<video [^>]*data-testid="strategy-video[^"]*"[^>]*>/g)||[];assert.equal(tags.length,2);
+  for(const t of tags)assert(t.includes('aria-label="Narrated video tour of the 17 strategy templates"'),t);});
+
 Promise.all(pending).then(()=>{fs.writeFileSync('outputs/claude-fix-tests.json',JSON.stringify(results,null,2));
   for(const r of results)console.log(r.pass?'PASS':'FAIL',r.name,r.error||'');console.log(`${results.filter(r=>r.pass).length}/${results.length} review-fix checks passed (F1–F8, S1–S13, D1–D3)`);
   if(results.some(r=>!r.pass))process.exitCode=1;});
